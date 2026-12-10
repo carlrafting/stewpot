@@ -1,7 +1,7 @@
 {
   "name": "@stewpot/feeds",
   "description": "Feed utilities and CLI",
-  "version": "0.16.2",
+  "version": "0.16.3",
   "license": "MIT",
   "exports": {
     ".": "./core/main.ts",
