@@ -72,6 +72,11 @@ export async function app(
     items: await store.loadItems(feed.id),
   });
 
+  const renderFeed = async (feed: FeedData) =>
+    (await templates.run("partials/feed.html.vto", {
+      feed: await toPageFeed(feed),
+    })).content;
+
   return {
     async fetch(request: Request): Promise<Response> {
       const providedCredentials = request.headers.get("authorization")
@@ -99,7 +104,10 @@ export async function app(
         try {
           await fetchAllFeeds(feeds, store);
           await store.saveFeeds(feeds);
-          return new Response(null, { status: 204 });
+          const fragment = await templates.run("partials/feeds.html.vto", {
+            feeds: await Promise.all(feeds.map(toPageFeed)),
+          });
+          return new Response(fragment.content, { headers: htmlContentType });
         } catch (error) {
           console.error("failed to fetch all feeds", error);
           return new Response("Failed to fetch feeds", { status: 500 });
@@ -132,10 +140,9 @@ export async function app(
           await store.saveFeeds(feeds);
           // fetchFeed replaces the feed entry, so look it up again.
           const updated = feeds.find((entry) => entry.id === id) ?? feed;
-          const fragment = await templates.run("partials/feed.html.vto", {
-            feed: await toPageFeed(updated),
+          return new Response(await renderFeed(updated), {
+            headers: htmlContentType,
           });
-          return new Response(fragment.content, { headers: htmlContentType });
         } catch (error) {
           console.error(`failed to fetch feed ${id}`, error);
           return new Response("Failed to fetch feed", { status: 500 });
@@ -173,7 +180,7 @@ export async function app(
           if (!feed) {
             return jsonResponse(400, { error: "subscription cancelled" });
           }
-          return jsonResponse(201, { feed });
+          return jsonResponse(201, { feed, html: await renderFeed(feed) });
         } catch (error) {
           if (error instanceof ConfirmationRequiredError) {
             return jsonResponse(200, {

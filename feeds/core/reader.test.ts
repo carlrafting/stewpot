@@ -10,6 +10,22 @@ const rssFixture = await Deno.readTextFile(
   new URL("../fixtures/rss.xml", import.meta.url),
 );
 
+// Vento loads templates with fetch(); only intercept feed requests.
+const stubFeedFetch = (respond: (url: string) => Response) => {
+  const realFetch = globalThis.fetch;
+  return stub(
+    globalThis,
+    "fetch",
+    (input: string | URL | Request, init?: RequestInit) => {
+      const href = String(input instanceof Request ? input.url : input);
+      if (!href.startsWith("https://example.com/")) {
+        return realFetch(input, init);
+      }
+      return Promise.resolve(respond(href));
+    },
+  );
+};
+
 const handlerInfo: Deno.ServeHandlerInfo = {
   remoteAddr: {
     transport: "tcp",
@@ -202,18 +218,13 @@ Deno.test("reader fetch-all route persists feed metadata and items", async () =>
     const store = new FsStorage(join(directory, "feeds.json"));
     await store.saveFeeds([feed]);
     const handler = await app([feed], store);
-    using _ = stub(
-      globalThis,
-      "fetch",
-      () =>
-        Promise.resolve(
-          new Response(rssFixture, {
-            headers: {
-              "content-type": "application/rss+xml",
-              etag: '"updated"',
-            },
-          }),
-        ),
+    using _ = stubFeedFetch(() =>
+      new Response(rssFixture, {
+        headers: {
+          "content-type": "application/rss+xml",
+          etag: '"updated"',
+        },
+      })
     );
 
     const response = await handler.fetch(
@@ -221,7 +232,8 @@ Deno.test("reader fetch-all route persists feed metadata and items", async () =>
       handlerInfo,
     );
 
-    assertEquals(response.status, 204);
+    assertEquals(response.status, 200);
+    assertStringIncludes(await response.text(), 'data-feed-id="feed-to-fetch"');
     assertEquals((await store.loadItems(feed.id)).length > 0, true);
     const savedFeeds = await store.loadFeeds();
     assertEquals(savedFeeds[0].format, "rss");
@@ -242,24 +254,12 @@ Deno.test("reader fetch route fetches a single feed", async () => {
     await store.saveFeeds(feeds);
     const handler = await app(feeds, store);
     const requested: string[] = [];
-    const realFetch = globalThis.fetch;
-    using _ = stub(
-      globalThis,
-      "fetch",
-      (input: string | URL | Request, init?: RequestInit) => {
-        const href = String(input instanceof Request ? input.url : input);
-        // Vento loads templates with fetch(); only intercept feed requests.
-        if (!href.startsWith("https://example.com/")) {
-          return realFetch(input, init);
-        }
-        requested.push(href);
-        return Promise.resolve(
-          new Response(rssFixture, {
-            headers: { "content-type": "application/rss+xml" },
-          }),
-        );
-      },
-    );
+    using _ = stubFeedFetch((href) => {
+      requested.push(href);
+      return new Response(rssFixture, {
+        headers: { "content-type": "application/rss+xml" },
+      });
+    });
 
     const post = (path: string) =>
       handler.fetch(
@@ -370,15 +370,10 @@ Deno.test("reader subscribe route saves a new feed and returns 201", async () =>
     const store = new FsStorage(join(directory, "feeds.json"));
     const feeds: FeedData[] = [];
     const handler = await app(feeds, store);
-    using _ = stub(
-      globalThis,
-      "fetch",
-      () =>
-        Promise.resolve(
-          new Response(rssFixture, {
-            headers: { "content-type": "application/rss+xml" },
-          }),
-        ),
+    using _ = stubFeedFetch(() =>
+      new Response(rssFixture, {
+        headers: { "content-type": "application/rss+xml" },
+      })
     );
 
     const response = await handler.fetch(
@@ -391,6 +386,10 @@ Deno.test("reader subscribe route saves a new feed and returns 201", async () =>
     );
 
     assertEquals(response.status, 201);
+    assertStringIncludes(
+      (await response.json()).html,
+      `data-feed-id="${feeds[0].id}"`,
+    );
     assertEquals(feeds.length, 1);
     assertEquals((await store.loadFeeds()).length, 1);
     assertEquals((await store.loadItems(feeds[0].id)).length > 0, true);

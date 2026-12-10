@@ -19,31 +19,20 @@ const mixin = (Base) => {
   };
 };
 
-const openFeedsKey = "open-feeds";
-
-// Reloading collapses every <details>, so remember which feeds were open.
-const reloadKeepingOpenFeeds = () => {
-  const open = [...document.querySelectorAll("details[data-feed-id][open]")]
-    .map((el) => el.dataset.feedId);
-  sessionStorage.setItem(openFeedsKey, JSON.stringify(open));
-  globalThis.location.reload();
+const parseHTML = (html) => {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  return template.content;
 };
 
-const restoreOpenFeeds = () => {
-  const stored = sessionStorage.getItem(openFeedsKey);
-  if (stored === null) return;
-  sessionStorage.removeItem(openFeedsKey);
-  try {
-    const ids = new Set(JSON.parse(stored));
-    for (const el of document.querySelectorAll("details[data-feed-id]")) {
-      if (ids.has(el.dataset.feedId)) el.setAttribute("open", "");
-    }
-  } catch {
-    // ignore malformed state
-  }
-};
+const findFeed = (root, id) =>
+  [...root.querySelectorAll("details[data-feed-id]")]
+    .find((el) => el.dataset.feedId === id);
 
-restoreOpenFeeds();
+// Keep a feed expanded or collapsed, as the user left it.
+const keepOpenState = (current, updated) => {
+  if (current.open) updated.setAttribute("open", "");
+};
 
 class ToggleDetails extends mixin(HTMLElement) {
   connectedCallback() {
@@ -129,13 +118,10 @@ class FetchItems extends mixin(HTMLElement) {
     this.addEventListener("click", (event) => this.clickHandler(event));
   }
   replaceWithUpdatedFeed(html) {
-    const template = document.createElement("template");
-    template.innerHTML = html;
-    const updated = template.content.querySelector("details[data-feed-id]");
+    const updated = parseHTML(html).querySelector("details[data-feed-id]");
     const current = this.closest("details");
     if (!updated || !current) throw new Error("unexpected response");
-    // Keep the feed expanded or collapsed, as the user left it.
-    if (current.open) updated.setAttribute("open", "");
+    keepOpenState(current, updated);
     current.replaceWith(updated);
   }
   async clickHandler(event) {
@@ -176,6 +162,17 @@ customElements.define("toggle-theme", ToggleTheme);
 customElements.define("toggle-details", ToggleDetails);
 customElements.define("fetch-items", FetchItems);
 
+const feedList = document.querySelector("main");
+
+const replaceFeedList = (html) => {
+  const updated = parseHTML(html);
+  for (const current of feedList.querySelectorAll("details[data-feed-id]")) {
+    const match = findFeed(updated, current.dataset.feedId);
+    if (match) keepOpenState(current, match);
+  }
+  feedList.replaceChildren(updated);
+};
+
 const subscribeButton = document.querySelector('[name="subscribe"]');
 const subscribeStatus = document.querySelector("#subscribe-status");
 
@@ -211,7 +208,8 @@ subscribeButton?.addEventListener("click", async () => {
         confirmedUrl: result.url,
       });
     }
-    reloadKeepingOpenFeeds();
+    feedList.append(parseHTML(result.html));
+    subscribeStatus.textContent = "";
   } catch (error) {
     subscribeStatus.textContent = `Unable to subscribe: ${
       error instanceof Error ? error.message : String(error)
@@ -235,11 +233,13 @@ fetchAllButton?.addEventListener("click", async () => {
     if (!response.ok) {
       throw new Error(await response.text() || response.statusText);
     }
-    reloadKeepingOpenFeeds();
+    replaceFeedList(await response.text());
+    fetchAllStatus.textContent = "";
   } catch (error) {
     fetchAllStatus.textContent = `Unable to fetch feeds: ${
       error instanceof Error ? error.message : String(error)
     }`;
+  } finally {
     fetchAllButton.disabled = false;
   }
 });
