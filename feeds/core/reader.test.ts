@@ -242,11 +242,17 @@ Deno.test("reader fetch route fetches a single feed", async () => {
     await store.saveFeeds(feeds);
     const handler = await app(feeds, store);
     const requested: string[] = [];
+    const realFetch = globalThis.fetch;
     using _ = stub(
       globalThis,
       "fetch",
-      (input: string | URL | Request) => {
-        requested.push(String(input instanceof Request ? input.url : input));
+      (input: string | URL | Request, init?: RequestInit) => {
+        const href = String(input instanceof Request ? input.url : input);
+        // Vento loads templates with fetch(); only intercept feed requests.
+        if (!href.startsWith("https://example.com/")) {
+          return realFetch(input, init);
+        }
+        requested.push(href);
         return Promise.resolve(
           new Response(rssFixture, {
             headers: { "content-type": "application/rss+xml" },
@@ -262,7 +268,11 @@ Deno.test("reader fetch route fetches a single feed", async () => {
       );
 
     const response = await post("/fetch/feed-b");
-    assertEquals(response.status, 204);
+    assertEquals(response.status, 200);
+    const fragment = await response.text();
+    assertStringIncludes(fragment, 'data-feed-id="feed-b"');
+    assertStringIncludes(fragment, "<h3>example.com</h3>");
+    assertEquals(fragment.includes('data-feed-id="feed-a"'), false);
     assertEquals(requested.length > 0, true);
     assertEquals(requested.every((url) => url.includes("/b.xml")), true);
     assertEquals((await store.loadItems("feed-b")).length > 0, true);

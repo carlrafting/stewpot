@@ -128,6 +128,16 @@ class FetchItems extends mixin(HTMLElement) {
     this.append(document.importNode(FetchItems.#templateElement.content, true));
     this.addEventListener("click", (event) => this.clickHandler(event));
   }
+  replaceWithUpdatedFeed(html) {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const updated = template.content.querySelector("details[data-feed-id]");
+    const current = this.closest("details");
+    if (!updated || !current) throw new Error("unexpected response");
+    // Keep the feed expanded or collapsed, as the user left it.
+    if (current.open) updated.setAttribute("open", "");
+    current.replaceWith(updated);
+  }
   async clickHandler(event) {
     const button = this.querySelector("button");
     if (!button || !button.contains(event.target)) return;
@@ -151,7 +161,7 @@ class FetchItems extends mixin(HTMLElement) {
       if (!response.ok) {
         throw new Error(await response.text() || response.statusText);
       }
-      reloadKeepingOpenFeeds();
+      this.replaceWithUpdatedFeed(await response.text());
     } catch (error) {
       button.textContent = label;
       button.title = `Unable to fetch feed: ${

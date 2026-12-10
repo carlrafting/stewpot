@@ -66,6 +66,12 @@ export async function app(
     expectedCredentials = btoa(binary);
   }
 
+  const toPageFeed = async (feed: FeedData) => ({
+    ...feed,
+    hostname: new URL(feed.url).hostname,
+    items: await store.loadItems(feed.id),
+  });
+
   return {
     async fetch(request: Request): Promise<Response> {
       const providedCredentials = request.headers.get("authorization")
@@ -124,7 +130,12 @@ export async function app(
             return new Response("Failed to fetch feed", { status: 502 });
           }
           await store.saveFeeds(feeds);
-          return new Response(null, { status: 204 });
+          // fetchFeed replaces the feed entry, so look it up again.
+          const updated = feeds.find((entry) => entry.id === id) ?? feed;
+          const fragment = await templates.run("partials/feed.html.vto", {
+            feed: await toPageFeed(updated),
+          });
+          return new Response(fragment.content, { headers: htmlContentType });
         } catch (error) {
           console.error(`failed to fetch feed ${id}`, error);
           return new Response("Failed to fetch feed", { status: 500 });
@@ -215,11 +226,7 @@ export async function app(
 
       if (url.pathname === "/") {
         const pageFeeds = await Promise.all(
-          feeds.map(async (feed) => ({
-            ...feed,
-            hostname: new URL(feed.url).hostname,
-            items: await store.loadItems(feed.id),
-          })),
+          feeds.map(toPageFeed),
         );
         const result = await templates.run("reader.html.vto", {
           title: `${denoConfig.name} - v${denoConfig.version}`,
