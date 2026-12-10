@@ -1,5 +1,5 @@
 {{ for feed of feeds }}
-<details class="br flow">
+<details class="br flow" data-feed-id="{{ feed.id }}">
   <summary class="bgcolor boc pi rounded">
     <h3>{{ feed.hostname }}</h3>
     <span class="br pi format">{{ feed.format }}</span>

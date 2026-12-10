@@ -19,6 +19,32 @@ const mixin = (Base) => {
   };
 };
 
+const openFeedsKey = "open-feeds";
+
+// Reloading collapses every <details>, so remember which feeds were open.
+const reloadKeepingOpenFeeds = () => {
+  const open = [...document.querySelectorAll("details[data-feed-id][open]")]
+    .map((el) => el.dataset.feedId);
+  sessionStorage.setItem(openFeedsKey, JSON.stringify(open));
+  globalThis.location.reload();
+};
+
+const restoreOpenFeeds = () => {
+  const stored = sessionStorage.getItem(openFeedsKey);
+  if (stored === null) return;
+  sessionStorage.removeItem(openFeedsKey);
+  try {
+    const ids = new Set(JSON.parse(stored));
+    for (const el of document.querySelectorAll("details[data-feed-id]")) {
+      if (ids.has(el.dataset.feedId)) el.setAttribute("open", "");
+    }
+  } catch {
+    // ignore malformed state
+  }
+};
+
+restoreOpenFeeds();
+
 class ToggleDetails extends mixin(HTMLElement) {
   connectedCallback() {
     const template = document.querySelector("#toggle-details-template");
@@ -125,7 +151,7 @@ class FetchItems extends mixin(HTMLElement) {
       if (!response.ok) {
         throw new Error(await response.text() || response.statusText);
       }
-      globalThis.location.reload();
+      reloadKeepingOpenFeeds();
     } catch (error) {
       button.textContent = label;
       button.title = `Unable to fetch feed: ${
@@ -175,7 +201,7 @@ subscribeButton?.addEventListener("click", async () => {
         confirmedUrl: result.url,
       });
     }
-    globalThis.location.reload();
+    reloadKeepingOpenFeeds();
   } catch (error) {
     subscribeStatus.textContent = `Unable to subscribe: ${
       error instanceof Error ? error.message : String(error)
@@ -199,7 +225,7 @@ fetchAllButton?.addEventListener("click", async () => {
     if (!response.ok) {
       throw new Error(await response.text() || response.statusText);
     }
-    globalThis.location.reload();
+    reloadKeepingOpenFeeds();
   } catch (error) {
     fetchAllStatus.textContent = `Unable to fetch feeds: ${
       error instanceof Error ? error.message : String(error)
