@@ -100,14 +100,39 @@ class FetchItems extends mixin(HTMLElement) {
   static observedAttributes = ["for"];
   connectedCallback() {
     this.append(document.importNode(FetchItems.#templateElement.content, true));
-    this.addEventListener("click", this.clickHandler);
-    console.log("fetch-items connected!");
+    this.addEventListener("click", (event) => this.clickHandler(event));
   }
-  clickHandler() {
-    console.log("doing fetch stuff...");
-  }
-  attributeChangedCallback(event) {
-    super.attributeChangedCallback(event);
+  async clickHandler(event) {
+    const button = this.querySelector("button");
+    if (!button || !button.contains(event.target)) return;
+
+    // This element lives inside <summary>; don't toggle the <details>.
+    event.preventDefault();
+    event.stopPropagation();
+
+    const id = this.getAttribute("for");
+    if (!id || button.disabled) return;
+
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = "Fetching…";
+    button.removeAttribute("title");
+
+    try {
+      const response = await fetch(`/fetch/${encodeURIComponent(id)}`, {
+        method: "POST",
+      });
+      if (!response.ok) {
+        throw new Error(await response.text() || response.statusText);
+      }
+      globalThis.location.reload();
+    } catch (error) {
+      button.textContent = label;
+      button.title = `Unable to fetch feed: ${
+        error instanceof Error ? error.message : String(error)
+      }`;
+      button.disabled = false;
+    }
   }
 }
 

@@ -406,6 +406,21 @@ export type FetchedFeed = {
 export async function fetchAndParseFeed(
   feed: FeedData,
 ): Promise<FetchedFeed | undefined> {
+  const result = await fetchAndParseFeedResult(feed);
+  return result === "not-modified" ? undefined : result;
+}
+
+/**
+ * Like {@linkcode fetchAndParseFeed}, but tells a "not modified" response apart
+ * from a failure.
+ *
+ * @param feed - The feed to fetch and parse, must contain a valid URL.
+ * @returns A {@linkcode FetchedFeed} on success, `"not-modified"` if the server
+ * reported no changes, or `undefined` if the feed could not be fetched or parsed.
+ */
+async function fetchAndParseFeedResult(
+  feed: FeedData,
+): Promise<FetchedFeed | "not-modified" | undefined> {
   let url: URL;
 
   try {
@@ -445,7 +460,7 @@ export async function fetchAndParseFeed(
     return;
   }
 
-  if (results.fetch.status === "not-modified") return;
+  if (results.fetch.status === "not-modified") return "not-modified";
 
   if (!results.fetch.ok) {
     console.error(
@@ -476,6 +491,48 @@ export async function fetchAndParseFeed(
   }
 }
 
+/** Outcome of {@linkcode fetchFeed}. */
+export type FetchFeedStatus = "updated" | "not-modified" | "failed";
+
+/**
+ * Fetches a single feed and persists its parsed items. The entry for the feed
+ * in `feeds` is refreshed with the fetched metadata; callers are responsible
+ * for persisting that array.
+ *
+ * @param feed - The feed to fetch.
+ * @param feeds - All subscribed feeds, updated in place.
+ * @param store - Storage used to persist the feed items.
+ * @returns `"updated"` when items were saved, `"not-modified"` when the server
+ * reported no changes, or `"failed"` when fetching or parsing failed.
+ */
+export async function fetchFeed(
+  feed: FeedData,
+  feeds: FeedData[],
+  store: Pick<Storage, "saveItems">,
+): Promise<FetchFeedStatus> {
+  const result = await fetchAndParseFeedResult(feed);
+  if (!result) return "failed";
+  if (result === "not-modified") return "not-modified";
+
+  const items = mapToFeedItems(
+    result.parsed,
+    result.body,
+    result.metadata,
+    result.url,
+  );
+  const feedIndex = feeds.findIndex((entry) => entry.id === feed.id);
+  if (feedIndex === -1) {
+    throw new Error(`feed not found: ${feed.id}`);
+  }
+  feeds[feedIndex] = { ...feed, ...result.metadata };
+  await store.saveItems(feed.id, items, feeds);
+  console.log(
+    colors.green("ok"),
+    `saved feed items for ${result.url.hostname}`,
+  );
+  return "updated";
+}
+
 /**
  * Fetches every subscribed feed in order and persists the parsed items.
  * Feed metadata in `feeds` is refreshed for each successfully fetched feed;
@@ -486,25 +543,7 @@ export async function fetchAllFeeds(
   store: Pick<Storage, "saveItems">,
 ): Promise<void> {
   for (const feed of feeds) {
-    const result = await fetchAndParseFeed(feed);
-    if (!result) continue;
-
-    const items = mapToFeedItems(
-      result.parsed,
-      result.body,
-      result.metadata,
-      result.url,
-    );
-    const feedIndex = feeds.findIndex((entry) => entry.id === feed.id);
-    if (feedIndex === -1) {
-      throw new Error(`feed not found: ${feed.id}`);
-    }
-    feeds[feedIndex] = { ...feed, ...result.metadata };
-    await store.saveItems(feed.id, items, feeds);
-    console.log(
-      colors.green("ok"),
-      `saved feed items for ${result.url.hostname}`,
-    );
+    await fetchFeed(feed, feeds, store);
   }
 }
 

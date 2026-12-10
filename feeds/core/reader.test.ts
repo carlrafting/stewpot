@@ -231,6 +231,82 @@ Deno.test("reader fetch-all route persists feed metadata and items", async () =>
   }
 });
 
+Deno.test("reader fetch route fetches a single feed", async () => {
+  const feeds: FeedData[] = [
+    { id: "feed-a", url: "https://example.com/a.xml", format: "unknown" },
+    { id: "feed-b", url: "https://example.com/b.xml", format: "unknown" },
+  ];
+  const directory = await Deno.makeTempDir();
+  try {
+    const store = new FsStorage(join(directory, "feeds.json"));
+    await store.saveFeeds(feeds);
+    const handler = await app(feeds, store);
+    const requested: string[] = [];
+    using _ = stub(
+      globalThis,
+      "fetch",
+      (input: string | URL | Request) => {
+        requested.push(String(input instanceof Request ? input.url : input));
+        return Promise.resolve(
+          new Response(rssFixture, {
+            headers: { "content-type": "application/rss+xml" },
+          }),
+        );
+      },
+    );
+
+    const post = (path: string) =>
+      handler.fetch(
+        new Request(`http://localhost${path}`, { method: "POST" }),
+        handlerInfo,
+      );
+
+    const response = await post("/fetch/feed-b");
+    assertEquals(response.status, 204);
+    assertEquals(requested.length > 0, true);
+    assertEquals(requested.every((url) => url.includes("/b.xml")), true);
+    assertEquals((await store.loadItems("feed-b")).length > 0, true);
+    assertEquals((await store.loadItems("feed-a")).length, 0);
+
+    assertEquals((await post("/fetch/missing")).status, 404);
+    const get = await handler.fetch(
+      new Request("http://localhost/fetch/feed-a"),
+      handlerInfo,
+    );
+    assertEquals(get.status, 405);
+    await get.body?.cancel();
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});
+
+Deno.test("reader fetch route reports failed fetches", async () => {
+  const feed: FeedData = {
+    id: "broken",
+    url: "https://example.com/broken.xml",
+    format: "unknown",
+  };
+  const directory = await Deno.makeTempDir();
+  try {
+    const store = new FsStorage(join(directory, "feeds.json"));
+    await store.saveFeeds([feed]);
+    const handler = await app([feed], store);
+    using _ = stub(
+      globalThis,
+      "fetch",
+      () => Promise.resolve(new Response("nope", { status: 500 })),
+    );
+    const response = await handler.fetch(
+      new Request("http://localhost/fetch/broken", { method: "POST" }),
+      handlerInfo,
+    );
+    assertEquals(response.status, 502);
+    await response.body?.cancel();
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});
+
 Deno.test("reader subscribe route validates input and rejects duplicates", async () => {
   const feed: FeedData = {
     id: "existing-feed",

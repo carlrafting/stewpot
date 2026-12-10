@@ -6,6 +6,7 @@ import {
   ConfirmationRequiredError,
   type FeedData,
   fetchAllFeeds,
+  fetchFeed,
   subscribeToFeed,
   SubscriptionError,
 } from "./main.ts";
@@ -96,6 +97,37 @@ export async function app(
         } catch (error) {
           console.error("failed to fetch all feeds", error);
           return new Response("Failed to fetch feeds", { status: 500 });
+        }
+      }
+
+      const fetchFeedMatch = url.pathname.match(/^\/fetch\/([^/]+)$/);
+      if (fetchFeedMatch) {
+        if (request.method !== "POST") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { allow: "POST" },
+          });
+        }
+
+        let id: string;
+        try {
+          id = decodeURIComponent(fetchFeedMatch[1]);
+        } catch {
+          return new Response("Feed not found", { status: 404 });
+        }
+        const feed = feeds.find((entry) => entry.id === id);
+        if (!feed) return new Response("Feed not found", { status: 404 });
+
+        try {
+          const status = await fetchFeed(feed, feeds, store);
+          if (status === "failed") {
+            return new Response("Failed to fetch feed", { status: 502 });
+          }
+          await store.saveFeeds(feeds);
+          return new Response(null, { status: 204 });
+        } catch (error) {
+          console.error(`failed to fetch feed ${id}`, error);
+          return new Response("Failed to fetch feed", { status: 500 });
         }
       }
 
