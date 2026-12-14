@@ -66,6 +66,17 @@ export async function app(
     expectedCredentials = btoa(binary);
   }
 
+  const toPageFeed = async (feed: FeedData) => ({
+    ...feed,
+    hostname: new URL(feed.url).hostname,
+    items: await store.loadItems(feed.id),
+  });
+
+  const renderFeed = async (feed: FeedData) =>
+    (await templates.run("partials/feed.html.vto", {
+      feed: await toPageFeed(feed),
+    })).content;
+
   return {
     async fetch(request: Request): Promise<Response> {
       const providedCredentials = request.headers.get("authorization")
@@ -93,7 +104,10 @@ export async function app(
         try {
           await fetchAllFeeds(feeds, store);
           await store.saveFeeds(feeds);
-          return new Response(null, { status: 204 });
+          const fragment = await templates.run("partials/feeds.html.vto", {
+            feeds: await Promise.all(feeds.map(toPageFeed)),
+          });
+          return new Response(fragment.content, { headers: htmlContentType });
         } catch (error) {
           console.error("failed to fetch all feeds", error);
           return new Response("Failed to fetch feeds", { status: 500 });
@@ -124,7 +138,11 @@ export async function app(
             return new Response("Failed to fetch feed", { status: 502 });
           }
           await store.saveFeeds(feeds);
-          return new Response(null, { status: 204 });
+          // fetchFeed replaces the feed entry, so look it up again.
+          const updated = feeds.find((entry) => entry.id === id) ?? feed;
+          return new Response(await renderFeed(updated), {
+            headers: htmlContentType,
+          });
         } catch (error) {
           console.error(`failed to fetch feed ${id}`, error);
           return new Response("Failed to fetch feed", { status: 500 });
@@ -162,7 +180,7 @@ export async function app(
           if (!feed) {
             return jsonResponse(400, { error: "subscription cancelled" });
           }
-          return jsonResponse(201, { feed });
+          return jsonResponse(201, { feed, html: await renderFeed(feed) });
         } catch (error) {
           if (error instanceof ConfirmationRequiredError) {
             return jsonResponse(200, {
@@ -215,11 +233,7 @@ export async function app(
 
       if (url.pathname === "/") {
         const pageFeeds = await Promise.all(
-          feeds.map(async (feed) => ({
-            ...feed,
-            hostname: new URL(feed.url).hostname,
-            items: await store.loadItems(feed.id),
-          })),
+          feeds.map(toPageFeed),
         );
         const result = await templates.run("reader.html.vto", {
           title: `${denoConfig.name} - v${denoConfig.version}`,
