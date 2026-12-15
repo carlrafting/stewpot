@@ -397,3 +397,131 @@ Deno.test("reader subscribe route saves a new feed and returns 201", async () =>
     await Deno.remove(directory, { recursive: true });
   }
 });
+
+const opmlFixture = `<?xml version="1.0" encoding="utf-8"?>
+<opml version="2.0">
+  <head><title>Test</title></head>
+  <body>
+    <outline text="One" type="rss" xmlUrl="https://example.com/one.xml"/>
+    <outline text="Folder">
+      <outline text="Two" type="rss" xmlUrl="https://example.com/two.xml"/>
+    </outline>
+  </body>
+</opml>`;
+
+const postImport = (
+  handler: Deno.ServeDefaultExport,
+  body: string,
+  contentType = "application/xml",
+) =>
+  handler.fetch(
+    new Request("http://localhost/import", {
+      method: "POST",
+      headers: { "content-type": contentType },
+      body,
+    }),
+    handlerInfo,
+  );
+
+Deno.test("reader export route downloads subscriptions as OPML", async () => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const store = new FsStorage(join(directory, "feeds.json"));
+    const feeds: FeedData[] = [
+      { id: "a", url: "https://example.com/rss.xml", format: "rss" },
+    ];
+    const handler = await app(feeds, store);
+
+    const response = await handler.fetch(
+      new Request("http://localhost/export.opml"),
+      handlerInfo,
+    );
+    assertEquals(response.status, 200);
+    assertStringIncludes(
+      response.headers.get("content-type") ?? "",
+      "text/x-opml",
+    );
+    assertStringIncludes(
+      response.headers.get("content-disposition") ?? "",
+      "attachment",
+    );
+    assertStringIncludes(
+      await response.text(),
+      'xmlUrl="https://example.com/rss.xml"',
+    );
+
+    const post = await handler.fetch(
+      new Request("http://localhost/export.opml", { method: "POST" }),
+      handlerInfo,
+    );
+    assertEquals(post.status, 405);
+    await post.body?.cancel();
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});
+
+Deno.test("reader import route adds and persists new feeds", async () => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const store = new FsStorage(join(directory, "feeds.json"));
+    const feeds: FeedData[] = [];
+    const handler = await app(feeds, store);
+
+    const response = await postImport(handler, opmlFixture);
+    assertEquals(response.status, 200);
+    const data = await response.json();
+    assertEquals(data.added, 2);
+    assertEquals(data.skipped, []);
+    assertEquals(feeds.length, 2);
+    assertEquals((await store.loadFeeds()).length, 2);
+    for (const feed of feeds) {
+      assertStringIncludes(data.html, `data-feed-id="${feed.id}"`);
+    }
+
+    const again = await postImport(handler, opmlFixture, "text/x-opml");
+    assertEquals(again.status, 200);
+    const repeated = await again.json();
+    assertEquals(repeated.added, 0);
+    assertEquals(repeated.html, "");
+    assertEquals(
+      repeated.skipped.map((entry: { reason: string }) => entry.reason),
+      ["duplicate", "duplicate"],
+    );
+    assertEquals(feeds.length, 2);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});
+
+Deno.test("reader import route rejects invalid requests", async () => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const store = new FsStorage(join(directory, "feeds.json"));
+    const feeds: FeedData[] = [];
+    const handler = await app(feeds, store);
+
+    const invalid = await postImport(handler, "not opml");
+    assertEquals(invalid.status, 400);
+    await invalid.body?.cancel();
+
+    const wrongType = await postImport(handler, opmlFixture, "text/plain");
+    assertEquals(wrongType.status, 415);
+    await wrongType.body?.cancel();
+
+    const tooLarge = await postImport(handler, "x".repeat(1024 * 1024 + 1));
+    assertEquals(tooLarge.status, 413);
+    await tooLarge.body?.cancel();
+
+    const get = await handler.fetch(
+      new Request("http://localhost/import"),
+      handlerInfo,
+    );
+    assertEquals(get.status, 405);
+    await get.body?.cancel();
+
+    assertEquals(feeds.length, 0);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});

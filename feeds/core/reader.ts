@@ -10,6 +10,7 @@ import {
   subscribeToFeed,
   SubscriptionError,
 } from "./main.ts";
+import { feedsToOpml, importOpml } from "./opml.ts";
 
 export interface ReaderAuth {
   username: string;
@@ -28,6 +29,9 @@ const cssContentType = {
 const jsContentType = {
   "content-type": "text/javascript; charset=utf-8",
 };
+
+const opmlContentTypes = ["application/xml", "text/xml", "text/x-opml"];
+const maxImportBytes = 1024 * 1024;
 
 const jsonResponse = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -194,6 +198,68 @@ export async function app(
           console.error("failed to subscribe", error);
           return jsonResponse(502, { error: "failed to fetch feed" });
         }
+      }
+
+      if (url.pathname === "/export.opml") {
+        if (request.method !== "GET" && request.method !== "HEAD") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { allow: "GET, HEAD" },
+          });
+        }
+
+        return new Response(feedsToOpml(feeds), {
+          headers: {
+            "content-type": "text/x-opml; charset=utf-8",
+            "content-disposition": 'attachment; filename="subscriptions.opml"',
+            "cache-control": "no-store",
+          },
+        });
+      }
+
+      if (url.pathname === "/import") {
+        if (request.method !== "POST") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { allow: "POST" },
+          });
+        }
+
+        // Requiring an XML content type makes cross-site requests need a
+        // CORS preflight, so other pages can't add subscriptions silently.
+        const contentType = request.headers.get("content-type")
+          ?.split(";")[0].trim().toLowerCase();
+        if (!contentType || !opmlContentTypes.includes(contentType)) {
+          return jsonResponse(415, {
+            error: `expected one of: ${opmlContentTypes.join(", ")}`,
+          });
+        }
+
+        const length = Number(request.headers.get("content-length"));
+        if (length > maxImportBytes) {
+          return jsonResponse(413, { error: "OPML file is too large" });
+        }
+        const bytes = new Uint8Array(await request.arrayBuffer());
+        if (bytes.byteLength > maxImportBytes) {
+          return jsonResponse(413, { error: "OPML file is too large" });
+        }
+        const xml = new TextDecoder().decode(bytes);
+
+        let result;
+        try {
+          result = await importOpml(xml, feeds, store);
+        } catch {
+          return jsonResponse(400, { error: "not a valid OPML file" });
+        }
+
+        const html = (await Promise.all(result.added.map(renderFeed))).join(
+          "\n",
+        );
+        return jsonResponse(200, {
+          added: result.added.length,
+          skipped: result.skipped,
+          html,
+        });
       }
 
       if (request.headers.get("upgrade") === "websocket") {
