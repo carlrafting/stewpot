@@ -173,8 +173,30 @@ const replaceFeedList = (html) => {
   feedList.replaceChildren(updated);
 };
 
+// One shared status region for every header toolbar action. Actions can
+// overlap (e.g. Subscribe while Fetch All runs), so each action gets a token.
+// Any message (progress, result or error) replaces what is shown and takes
+// ownership; clearing only happens while the action still owns the status, so
+// a quiet success never wipes another action's message.
+const toolbarStatus = document.querySelector("#toolbar-status");
+let statusOwner = null;
+
+const setStatus = (owner, text) => {
+  if (!text && statusOwner !== owner) return;
+  statusOwner = text ? owner : null;
+  if (toolbarStatus) toolbarStatus.textContent = text;
+};
+
+const claimStatus = (text) => {
+  const owner = Symbol();
+  setStatus(owner, text);
+  return owner;
+};
+
+const errorMessage = (error) =>
+  error instanceof Error ? error.message : String(error);
+
 const subscribeButton = document.querySelector('[name="subscribe"]');
-const subscribeStatus = document.querySelector("#subscribe-status");
 
 const postSubscribe = async (body) => {
   const response = await fetch("/subscribe", {
@@ -194,13 +216,13 @@ subscribeButton?.addEventListener("click", async () => {
   if (!input || !input.trim()) return;
 
   subscribeButton.disabled = true;
-  subscribeStatus.textContent = "Subscribing...";
+  const status = claimStatus("Subscribing…");
 
   try {
     let result = await postSubscribe({ url: input.trim() });
     if (result.confirmationRequired) {
       if (!confirm(`Subscribe to discovered feed at "${result.url}"?`)) {
-        subscribeStatus.textContent = "";
+        setStatus(status, "");
         return;
       }
       result = await postSubscribe({
@@ -209,24 +231,21 @@ subscribeButton?.addEventListener("click", async () => {
       });
     }
     feedList.append(parseHTML(result.html));
-    subscribeStatus.textContent = "";
+    setStatus(status, "");
   } catch (error) {
-    subscribeStatus.textContent = `Unable to subscribe: ${
-      error instanceof Error ? error.message : String(error)
-    }`;
+    setStatus(status, `Unable to subscribe: ${errorMessage(error)}`);
   } finally {
     subscribeButton.disabled = false;
   }
 });
 
 const fetchAllButton = document.querySelector('[name="fetch-all"]');
-const fetchAllStatus = document.querySelector("#fetch-all-status");
 
 fetchAllButton?.addEventListener("click", async () => {
   if (!(fetchAllButton instanceof HTMLButtonElement)) return;
 
   fetchAllButton.disabled = true;
-  fetchAllStatus.textContent = "Fetching feeds…";
+  const status = claimStatus("Fetching feeds…");
 
   try {
     const response = await fetch("/fetch-all", { method: "POST" });
@@ -234,11 +253,9 @@ fetchAllButton?.addEventListener("click", async () => {
       throw new Error(await response.text() || response.statusText);
     }
     replaceFeedList(await response.text());
-    fetchAllStatus.textContent = "";
+    setStatus(status, "");
   } catch (error) {
-    fetchAllStatus.textContent = `Unable to fetch feeds: ${
-      error instanceof Error ? error.message : String(error)
-    }`;
+    setStatus(status, `Unable to fetch feeds: ${errorMessage(error)}`);
   } finally {
     fetchAllButton.disabled = false;
   }
@@ -246,7 +263,6 @@ fetchAllButton?.addEventListener("click", async () => {
 
 const importButton = document.querySelector('[name="import"]');
 const importInput = document.querySelector('[name="import-file"]');
-const importStatus = document.querySelector("#import-status");
 
 const describeImport = ({ added, skipped }) => {
   if (added === 0 && skipped.length === 0) return "No feeds found in file";
@@ -264,7 +280,7 @@ importInput?.addEventListener("change", async () => {
   if (!file) return;
 
   importButton.disabled = true;
-  importStatus.textContent = "Importing…";
+  const status = claimStatus("Importing…");
 
   try {
     const response = await fetch("/import", {
@@ -277,11 +293,9 @@ importInput?.addEventListener("change", async () => {
       throw new Error(data.error || response.statusText);
     }
     if (data.html) feedList.append(parseHTML(data.html));
-    importStatus.textContent = describeImport(data);
+    setStatus(status, describeImport(data));
   } catch (error) {
-    importStatus.textContent = `Unable to import: ${
-      error instanceof Error ? error.message : String(error)
-    }`;
+    setStatus(status, `Unable to import: ${errorMessage(error)}`);
   } finally {
     importButton.disabled = false;
     // Allow picking the same file again.
