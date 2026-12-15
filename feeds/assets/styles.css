@@ -108,7 +108,16 @@ html {
     background-color: transparent;
   }
 
-  button {
+  a.button {
+    display: inline-block;
+    font-size: 1rem;
+    line-height: 1.125;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  button,
+  a.button {
     --button-shadow: 0 2px 4px oklch(0 0 0 / 10%);
     font-weight: 500;
     padding: var(--button-padding);

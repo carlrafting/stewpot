@@ -243,3 +243,48 @@ fetchAllButton?.addEventListener("click", async () => {
     fetchAllButton.disabled = false;
   }
 });
+
+const importButton = document.querySelector('[name="import"]');
+const importInput = document.querySelector('[name="import-file"]');
+const importStatus = document.querySelector("#import-status");
+
+const describeImport = ({ added, skipped }) => {
+  if (added === 0 && skipped.length === 0) return "No feeds found in file";
+  if (added === 0) return `No new feeds, skipped ${skipped.length}`;
+  const feeds = added === 1 ? "feed" : "feeds";
+  return skipped.length > 0
+    ? `Imported ${added} ${feeds}, skipped ${skipped.length}`
+    : `Imported ${added} ${feeds}`;
+};
+
+importButton?.addEventListener("click", () => importInput?.click());
+
+importInput?.addEventListener("change", async () => {
+  const file = importInput.files?.[0];
+  if (!file) return;
+
+  importButton.disabled = true;
+  importStatus.textContent = "Importing…";
+
+  try {
+    const response = await fetch("/import", {
+      method: "POST",
+      headers: { "content-type": "application/xml" },
+      body: await file.text(),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || response.statusText);
+    }
+    if (data.html) feedList.append(parseHTML(data.html));
+    importStatus.textContent = describeImport(data);
+  } catch (error) {
+    importStatus.textContent = `Unable to import: ${
+      error instanceof Error ? error.message : String(error)
+    }`;
+  } finally {
+    importButton.disabled = false;
+    // Allow picking the same file again.
+    importInput.value = "";
+  }
+});
