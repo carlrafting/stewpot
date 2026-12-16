@@ -98,6 +98,10 @@
     font-family: var(--mono);
   }
 
+  [hidden] {
+    display: none !important;
+  }
+
   .visually-hidden {
     position: absolute;
     inline-size: 1px;
@@ -1262,6 +1266,19 @@
         background: color-mix(in oklab, var(--paper) 14%, var(--ink));
       }
     }
+  }
+
+  .banner.restart {
+    background: light-dark(#fbf1d6, #3a3322);
+    border-color: light-dark(#ead9a6, #5c4f2c);
+  }
+
+  .banner[hidden] {
+    display: none;
+  }
+
+  .banner:not([hidden]) + .panel {
+    border-radius: 0 0 3px 3px;
   }
 
   .panel.has-banner {

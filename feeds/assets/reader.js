@@ -453,3 +453,99 @@ if (grip) {
     describeWidth();
   });
 }
+
+// Settings: check for and install upgrades.
+const upgradeRow = $("[data-upgrade]");
+if (upgradeRow) {
+  const note = $(".upgrade-note", upgradeRow);
+  const checkButton = $("[data-upgrade-check]", upgradeRow);
+  const installButton = $("[data-upgrade-install]", upgradeRow);
+  const banner = $("[data-restart-banner]");
+  const mode = upgradeRow.dataset.mode;
+  const current = upgradeRow.dataset.current;
+
+  const render = (status) => {
+    installButton.hidden = !status.available || Boolean(status.installed);
+    installButton.textContent = `↑ upgrade to ${status.latest}`;
+    installButton.disabled = status.busy;
+    if (status.installed) {
+      if (mode === "manual" && banner) {
+        $("[data-installed]", banner).textContent = status.installed;
+        banner.hidden = false;
+      }
+      note.textContent = mode === "service"
+        ? `Installed ${status.installed}. Restarting…`
+        : `Installed ${status.installed}. Restart the reader to switch.`;
+    } else if (status.error) {
+      note.textContent = status.error;
+    } else if (status.available) {
+      note.textContent = mode === "service"
+        ? `${status.latest} is available. The reader upgrades, exits and your service manager starts the new version.`
+        : `${status.latest} is available. The reader installs it, then you restart it to switch.`;
+    } else if (status.latest) {
+      note.textContent = `You're on the latest version, ${current}.`;
+    }
+  };
+
+  const check = async (force) => {
+    checkButton.disabled = true;
+    try {
+      const response = await fetch(`/upgrade${force ? "?check=1" : ""}`);
+      render(await response.json());
+    } catch (error) {
+      note.textContent = `Couldn't check for updates: ${errorMessage(error)}`;
+    } finally {
+      checkButton.disabled = false;
+    }
+  };
+
+  // After a service restart, the new reader answers with the new version.
+  const waitForRestart = async (version) => {
+    const started = Date.now();
+    while (Date.now() - started < 90_000) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      try {
+        const response = await fetch("/upgrade");
+        const status = await response.json();
+        if (status.current === version) {
+          reloadWith(`Upgraded to ${version}`);
+          return;
+        }
+      } catch {
+        // still restarting
+      }
+    }
+    note.textContent =
+      `Installed ${version}, but the reader hasn't come back yet. Check the service with systemctl status.`;
+  };
+
+  checkButton.addEventListener("click", () => check(true));
+  installButton.addEventListener("click", async () => {
+    installButton.disabled = true;
+    checkButton.disabled = true;
+    note.textContent = "Upgrading… this takes a few seconds.";
+    try {
+      const response = await fetch("/upgrade", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      const status = await response.json();
+      render(status);
+      if (response.ok && mode === "service") waitForRestart(status.installed);
+    } catch (error) {
+      note.textContent = `Couldn't upgrade: ${errorMessage(error)}`;
+      installButton.disabled = false;
+    } finally {
+      checkButton.disabled = false;
+    }
+  });
+
+  if (
+    !upgradeRow.querySelector(".upgrade-note").textContent.startsWith(
+      "Installed",
+    )
+  ) {
+    check(false);
+  }
+}

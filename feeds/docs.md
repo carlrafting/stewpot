@@ -103,3 +103,18 @@ Now we have to enable the new service file by running
 
 Last thing to do is to visit `https://feeds.localhost` in a browser. If that is
 successful you're all set!
+
+# Upgrading from the reader
+
+Settings → About checks JSR for a newer version and offers an upgrade button. It
+runs `deno install -g -f jsr:@stewpot/feeds@<version>/cli` (the same install as
+`feeds upgrade`), so the reader needs `--allow-run`. What happens next depends
+on how the reader runs:
+
+- **As a service**: the reader exits after installing and the service manager
+  starts the new version. systemd is detected through its `INVOCATION_ID`
+  variable; use `Restart=always` as in the unit above. For another service
+  manager that restarts the reader, set `STEWPOT_SERVICE=1`.
+- **Started by hand**: the running reader keeps serving the old version and
+  shows a banner. Stop it with Ctrl+C and run `feeds reader` again to switch.
+- **From a local checkout**: upgrades are off; pull and restart instead.

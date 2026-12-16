@@ -17,6 +17,7 @@ import {
   resolveReaderLocale,
 } from "./i18n.ts";
 import { feedsToOpml, importOpml } from "./opml.ts";
+import { type ReaderUpgrader, UpgradeError } from "./upgrade.ts";
 import {
   type FetchState,
   groupByDay,
@@ -118,6 +119,7 @@ export async function app(
   store: FsStorage | KvStorage,
   auth?: ReaderAuth,
   info: ReaderInfo = {},
+  upgrader?: ReaderUpgrader,
 ): Promise<Deno.ServeDefaultExport> {
   const css = await fetchFile("../assets/styles.css");
   const articleCss = await fetchFile("../assets/article.css");
@@ -684,7 +686,46 @@ export async function app(
         return await page("settings.html.vto", {
           ...common(await snapshot()),
           page: "settings",
+          upgrade: upgrader?.status(),
         }, request);
+      }
+
+      if (url.pathname === "/upgrade") {
+        if (!upgrader) return jsonResponse(404, { error: "not available" });
+        if (isRead) {
+          const status = await upgrader.check(
+            url.searchParams.get("check") === "1",
+          );
+          return jsonResponse(200, status);
+        }
+        if (request.method !== "POST") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { allow: "GET, HEAD, POST" },
+          });
+        }
+        // A JSON content type makes cross-site requests need a CORS
+        // preflight, so other pages can't start an upgrade.
+        const contentType = request.headers.get("content-type")
+          ?.split(";")[0].trim().toLowerCase();
+        if (contentType !== "application/json") {
+          return jsonResponse(415, { error: "expected application/json" });
+        }
+        try {
+          return jsonResponse(200, await upgrader.install());
+        } catch (error) {
+          if (error instanceof UpgradeError) {
+            return jsonResponse(error.status, {
+              ...upgrader.status(),
+              error: error.message,
+            });
+          }
+          console.error("failed to upgrade", error);
+          return jsonResponse(500, {
+            ...upgrader.status(),
+            error: "upgrade failed",
+          });
+        }
       }
 
       return new Response("404 Not Found", {

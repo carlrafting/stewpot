@@ -5,6 +5,8 @@ import type { FsStorage, KvStorage } from "./storage.ts";
 import type { Configuration } from "./config.ts";
 import app from "./reader.ts";
 import type { ReaderAuth, ReaderInfo } from "./reader.ts";
+import { detectLaunchMode, ReaderUpgrader } from "./upgrade.ts";
+import denoConfig from "../deno.json" with { type: "json" };
 
 export async function createServer(
   config: Configuration,
@@ -43,7 +45,29 @@ export async function createServer(
     storage: config?.storage?.type ?? "fs",
     root: root ? displayPath(root) : undefined,
   };
-  const handler = await app(feeds, store, auth, info);
+  let shutdown: () => Promise<void> = async () => {};
+  const upgrader = new ReaderUpgrader({
+    name: denoConfig.name,
+    version: denoConfig.version,
+    mode: detectLaunchMode(info.development !== undefined),
+    onInstalled(version) {
+      if (upgrader.status().mode === "service") {
+        console.log(
+          cyan("info"),
+          `installed ${version}, exiting so the service manager restarts the reader`,
+        );
+        // Let the response reach the browser before going down. Exit
+        // explicitly: the service manager restarts the reader either way.
+        setTimeout(() => shutdown().finally(() => Deno.exit(0)), 500);
+      } else {
+        console.log(
+          cyan("info"),
+          `installed ${version}; stop the reader and run \`feeds reader\` again to switch`,
+        );
+      }
+    },
+  });
+  const handler = await app(feeds, store, auth, info, upgrader);
   const serveOptions: Deno.ServeTcpOptions = {
     hostname,
     port,
@@ -59,7 +83,7 @@ export async function createServer(
   // } as Deno.ServeTcpOptions;
 
   const server = Deno.serve(serveOptions, handler.fetch);
-  const shutdown = async () => {
+  shutdown = async () => {
     console.log(cyan("info"), "shutting down reader...");
     controller.abort();
     await server.shutdown();
