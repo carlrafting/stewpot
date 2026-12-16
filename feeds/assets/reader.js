@@ -1,5 +1,7 @@
-// Progressive enhancement for the reader. Every page works without this file:
-// links and forms reach the same views, this only makes them quicker.
+// Progressive enhancement for the reader. Pages are rendered on the server, so
+// reading and moving around (river, sources, opening items, settings) works
+// without this file; it makes those quicker. Actions that change data
+// (subscribe, fetch, import) and the theme, pane and copy controls need it.
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
