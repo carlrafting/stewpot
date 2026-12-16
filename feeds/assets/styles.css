@@ -144,29 +144,6 @@
       grid-template-columns: var(--side-width, 240px) minmax(0, 1fr);
     }
 
-    :root.noside {
-      --side-width: 0px;
-
-      & .sidebar {
-        visibility: hidden;
-        padding: 0;
-        border: 0;
-      }
-
-      & main {
-        padding-left: 64px;
-      }
-    }
-
-    :root.noreader body.with-pane {
-      --reader-width: 0px;
-
-      & .pane {
-        visibility: hidden;
-        border: 0;
-      }
-    }
-
     :root.resizing,
     :root.resizing * {
       cursor: col-resize;
@@ -198,20 +175,6 @@
     body.with-pane {
       grid-template-columns: 220px minmax(0, 1fr);
     }
-
-    body.with-pane .pane {
-      display: none;
-    }
-
-    body.with-pane.has-open {
-      & main {
-        display: none;
-      }
-
-      & .pane {
-        display: flex;
-      }
-    }
   }
 
   /* Small screens: one column and a tab bar. */
@@ -233,14 +196,8 @@
       padding: 8px 18px 32px;
     }
 
-    body.with-pane.has-open {
-      & .sidebar {
-        display: none;
-      }
-
-      & .pane {
-        min-height: calc(100dvh - 64px);
-      }
+    body.with-pane.has-open .pane {
+      min-height: calc(100dvh - 64px);
     }
   }
 }
@@ -1533,6 +1490,55 @@
 }
 
 @layer states {
+  /* Which panels show. This layer comes last, so it beats the components'
+   * own display values. Medium screens show the river or the open item. */
+  @media (max-width: 1180px) {
+    body.with-pane .pane {
+      display: none;
+    }
+
+    body.with-pane.has-open {
+      & main {
+        display: none;
+      }
+
+      & .pane {
+        display: flex;
+      }
+    }
+  }
+
+  @media (min-width: 1181px) {
+    :root.noside {
+      --side-width: 0px;
+
+      & .sidebar {
+        visibility: hidden;
+        padding: 0;
+        border: 0;
+      }
+
+      & main {
+        padding-left: 64px;
+      }
+    }
+
+    :root.noreader body.with-pane {
+      --reader-width: 0px;
+
+      & .pane {
+        visibility: hidden;
+        border: 0;
+      }
+    }
+  }
+
+  @media (max-width: 760px) {
+    body.with-pane.has-open .sidebar {
+      display: none;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     * {
       transition: none !important;
