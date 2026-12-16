@@ -133,7 +133,49 @@
   }
 
   body.with-pane {
-    grid-template-columns: 240px minmax(0, 1fr) minmax(400px, 44%);
+    grid-template-columns:
+      var(--side-width, 240px) minmax(0, 1fr)
+      var(--reader-width, minmax(400px, 44%));
+  }
+
+  /* Wide screens: the sidebar and reading pane can be hidden. */
+  @media (min-width: 1181px) {
+    body {
+      grid-template-columns: var(--side-width, 240px) minmax(0, 1fr);
+    }
+
+    :root.noside {
+      --side-width: 0px;
+
+      & .sidebar {
+        visibility: hidden;
+        padding: 0;
+        border: 0;
+      }
+
+      & main {
+        padding-left: 64px;
+      }
+    }
+
+    :root.noreader body.with-pane {
+      --reader-width: 0px;
+
+      & .pane {
+        visibility: hidden;
+        border: 0;
+      }
+    }
+
+    :root.resizing,
+    :root.resizing * {
+      cursor: col-resize;
+      user-select: none;
+    }
+
+    :root.resizing .article {
+      pointer-events: none;
+    }
   }
 
   .sidebar,
@@ -578,11 +620,58 @@
   }
 
   /* Reading pane */
-  .pane {
+  .pane,
+  .pane-body {
     display: flex;
     flex-direction: column;
+  }
+
+  .pane-body {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .pane {
+    position: relative;
     background: var(--card);
     border-left: 1px solid var(--rule);
+
+    & .grip {
+      position: absolute;
+      inset: 0 auto 0 -5px;
+      z-index: 2;
+      width: 10px;
+      cursor: col-resize;
+      touch-action: none;
+
+      &::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 4px;
+        width: 2px;
+        height: 36px;
+        margin-top: -18px;
+        border-radius: 2px;
+        background: var(--rule);
+      }
+
+      &:hover::after,
+      &.on::after,
+      &:focus-visible::after {
+        background: var(--ink);
+      }
+    }
+
+    & .bar-empty {
+      justify-content: flex-end;
+    }
+
+    & kbd {
+      min-width: 0;
+      padding: 0 3px;
+      font-size: 11px;
+    }
 
     & .bar {
       display: flex;
@@ -1221,7 +1310,67 @@
     display: none;
   }
 
+  .peek {
+    position: fixed;
+    z-index: 3;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--card);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+
+    & kbd {
+      min-width: 0;
+      padding: 0 3px;
+      font-size: 11px;
+    }
+  }
+
+  @media (min-width: 1181px) {
+    :root.noside .peek-side,
+    :root.noreader .with-pane .peek-reader {
+      display: inline-flex;
+    }
+  }
+
+  .peek-side {
+    top: 14px;
+    left: 10px;
+  }
+
+  .peek-reader {
+    top: 50%;
+    right: 0;
+    padding: 12px 6px;
+    border-right: 0;
+    writing-mode: vertical-rl;
+    transform: translateY(-50%);
+  }
+
+  .hide-side {
+    align-self: flex-start;
+    margin-top: 6px;
+
+    & kbd {
+      min-width: 0;
+      padding: 0 3px;
+      font-size: 11px;
+    }
+  }
+
   @media (max-width: 1180px) {
+    .pane .grip,
+    .pane .panel-toggle,
+    .pane .bar-empty,
+    .hide-side {
+      display: none;
+    }
+
     .pane .back {
       display: inline-flex;
       padding: 4px 10px;

@@ -243,7 +243,7 @@ for (const button of $$("[data-copy]")) {
 
 // River: open items in the reading pane without reloading the page, on
 // screens wide enough to show the river and the pane side by side.
-const pane = $("#pane");
+const pane = $("#pane .pane-body");
 const wide = matchMedia("(min-width: 1181px)");
 
 const selectItem = (key) => {
@@ -326,4 +326,81 @@ if (toc && "IntersectionObserver" in globalThis) {
     }
   }, { root: $("main"), rootMargin: "0px 0px -70% 0px" });
   for (const section of $$(".sections section")) observer.observe(section);
+}
+
+// Wide screens: hide the sidebar ([) or the reading pane (\\), and resize
+// the pane by dragging its left edge. Choices are kept in this browser.
+const html = document.documentElement;
+const remember = (key, value) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // ignore
+  }
+};
+const toggle = (name) => {
+  const hidden = html.classList.toggle(name === "side" ? "noside" : "noreader");
+  remember(name === "side" ? "noside" : "noreader", hidden ? "1" : "0");
+};
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-toggle]");
+  if (button) toggle(button.dataset.toggle);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey) return;
+  if (event.altKey || event.target.closest("input, textarea, select")) return;
+  if (!wide.matches) return;
+  if (event.key === "[") {
+    event.preventDefault();
+    toggle("side");
+  } else if (event.key === "\\" && $("#pane")) {
+    event.preventDefault();
+    toggle("reader");
+  }
+});
+
+const grip = $("#pane .grip");
+if (grip) {
+  const paneElement = $("#pane");
+  const setWidth = (px) => {
+    const width = Math.round(
+      Math.max(
+        360,
+        Math.min(
+          px,
+          innerWidth - (html.classList.contains("noside") ? 360 : 600),
+        ),
+      ),
+    );
+    html.style.setProperty("--reader-width", `${width}px`);
+    grip.setAttribute("aria-valuenow", String(width));
+    remember("reader-width", String(width));
+  };
+  grip.addEventListener("pointerdown", (event) => {
+    grip.setPointerCapture(event.pointerId);
+    grip.classList.add("on");
+    html.classList.add("resizing");
+    const move = (moveEvent) => setWidth(innerWidth - moveEvent.clientX);
+    const up = () => {
+      grip.classList.remove("on");
+      html.classList.remove("resizing");
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", up);
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up);
+  });
+  grip.addEventListener("keydown", (event) => {
+    const current = paneElement.getBoundingClientRect().width;
+    if (event.key === "ArrowLeft") setWidth(current + 40);
+    else if (event.key === "ArrowRight") setWidth(current - 40);
+    else return;
+    event.preventDefault();
+  });
+  grip.addEventListener("dblclick", () => {
+    html.style.removeProperty("--reader-width");
+    remember("reader-width", "");
+  });
 }

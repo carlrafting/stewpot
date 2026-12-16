@@ -23,6 +23,7 @@
     {{ if lastFetchedAgo }}<span>fetched {{ lastFetchedAgo }}</span>{{ else if sources.length }}<span>not fetched yet</span>{{ else }}<span>no feeds yet</span>{{ /if }}
     {{ if sources.length }}<span>{{ String(sources.length) }} {{ sources.length === 1 ? "feed" : "feeds" }} · opml <a href="/export.opml" download="subscriptions.opml" title="Export OPML" aria-label="Export OPML">↓</a> <button type="button" class="link" data-action="import" title="Import OPML" aria-label="Import OPML">↑</button></span>{{ /if }}
     <span>{{ name }} {{ version }}</span>
+    <button type="button" class="link hide-side" data-toggle="side" title="Hide sidebar ([)">hide sidebar <kbd>[</kbd></button>
   </div>
   <input type="file" name="import-file" accept=".opml,.xml,text/x-opml,application/xml,text/xml" hidden>
 </aside>

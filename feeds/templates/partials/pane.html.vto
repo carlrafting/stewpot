@@ -3,6 +3,7 @@
   <a class="back" href="{{ backHref }}" aria-label="Back to the list">←</a>
   <span class="where"><i class="sw sw-{{ open.view.swatch }}"></i>{{ open.view.hostname }} · {{ open.view.format }}{{ if open.position }} · {{ open.position }}{{ /if }}</span>
   <span class="r">
+    <button type="button" class="btn panel-toggle" data-toggle="reader" title="Hide reading pane (\)">hide <kbd>\</kbd></button>
     {{ if open.view.url }}<a class="btn" href="{{ open.view.url }}" target="_blank" rel="noopener noreferrer">↗ open</a>{{ /if }}
   </span>
 </div>
@@ -12,9 +13,10 @@
   {{ if open.next }}<a class="btn primary" href="{{ open.next }}" rel="next">next →</a>{{ /if }}
 </nav>
 {{ else }}
+<div class="bar bar-empty"><span class="r"><button type="button" class="btn panel-toggle" data-toggle="reader" title="Hide reading pane (\)">hide <kbd>\</kbd></button></span></div>
 <div class="nothing">
   <div class="box">nothing open</div>
   <p>Pick an item to read it here.</p>
-  <p class="keys"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>o</kbd> open original</p>
+  <p class="keys"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>o</kbd> open original · <kbd>\</kbd> hide pane · <kbd>[</kbd> hide sidebar</p>
 </div>
 {{ /if }}
