@@ -630,6 +630,12 @@
       font-size: 11px;
     }
 
+    & .primary kbd {
+      border-color: color-mix(in oklab, var(--paper) 35%, var(--ink));
+      background: transparent;
+      color: inherit;
+    }
+
     & .bar {
       display: flex;
       align-items: center;
@@ -1391,6 +1397,12 @@
     }
 
     .toc {
+      display: none;
+    }
+  }
+
+  @media (max-width: 760px), (pointer: coarse) {
+    .pane kbd {
       display: none;
     }
   }

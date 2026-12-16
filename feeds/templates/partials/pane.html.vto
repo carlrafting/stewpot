@@ -4,13 +4,13 @@
   <span class="where"><i class="sw sw-{{ open.view.swatch }}"></i>{{ open.view.hostname }} · {{ open.view.format }}{{ if open.position }} · {{ open.position }}{{ /if }}</span>
   <span class="r">
     <button type="button" class="btn panel-toggle" data-toggle="reader" title="Hide reading pane (\)">hide <kbd>\</kbd></button>
-    {{ if open.view.url }}<a class="btn" href="{{ open.view.url }}" target="_blank" rel="noopener noreferrer">↗ open</a>{{ /if }}
+    {{ if open.view.url }}<a class="btn" href="{{ open.view.url }}" target="_blank" rel="noopener noreferrer" title="Open the original (o)">↗ open <kbd>o</kbd></a>{{ /if }}
   </span>
 </div>
 <iframe class="article" title="{{ open.view.title }}" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" srcdoc="{{ open.doc }}"></iframe>
 <nav class="pager" aria-label="Items">
-  {{ if open.prev }}<a class="btn" href="{{ open.prev }}" rel="prev">← previous</a>{{ else }}<span></span>{{ /if }}
-  {{ if open.next }}<a class="btn primary" href="{{ open.next }}" rel="next">next →</a>{{ /if }}
+  {{ if open.prev }}<a class="btn" href="{{ open.prev }}" rel="prev" title="Previous item (k)">← previous <kbd>k</kbd></a>{{ else }}<span></span>{{ /if }}
+  {{ if open.next }}<a class="btn primary" href="{{ open.next }}" rel="next" title="Next item (j)">next → <kbd>j</kbd></a>{{ /if }}
 </nav>
 {{ else }}
 <div class="bar bar-empty"><span class="r"><button type="button" class="btn panel-toggle" data-toggle="reader" title="Hide reading pane (\)">hide <kbd>\</kbd></button></span></div>
