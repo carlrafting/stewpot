@@ -38,6 +38,8 @@ export async function createServer(
       ? `[${hostname}]:${port}`
       : `${hostname}:${port}`,
     loopback: auth === undefined,
+    auth: auth !== undefined,
+    development: developmentSource(),
     storage: config?.storage?.type ?? "fs",
     root: root ? displayPath(root) : undefined,
   };
@@ -117,6 +119,35 @@ export function displayPath(path: string, home = homeDirectory()): string {
 function homeDirectory(): string | undefined {
   try {
     return Deno.env.get("HOME") ?? Deno.env.get("USERPROFILE");
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Tells a local checkout apart from an installed package. Installed from JSR,
+ * the reader's modules load from https: URLs; run from a working copy, they
+ * are file: URLs. Compiled binaries also use file: URLs, under a
+ * `deno-compile-` folder, and count as installed.
+ *
+ * @returns where the reader runs from, or undefined when it is installed
+ */
+export function developmentSource(
+  moduleUrl: string = import.meta.url,
+  mainModule: string = safeMainModule() ?? moduleUrl,
+): { from: string } | undefined {
+  if (!moduleUrl.startsWith("file:") || moduleUrl.includes("deno-compile-")) {
+    return undefined;
+  }
+  const from = mainModule.startsWith("file:")
+    ? `file://${displayPath(new URL(mainModule).pathname)}`
+    : mainModule;
+  return { from };
+}
+
+function safeMainModule(): string | undefined {
+  try {
+    return Deno.mainModule;
   } catch {
     return undefined;
   }

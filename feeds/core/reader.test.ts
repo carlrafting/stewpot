@@ -694,3 +694,21 @@ Deno.test("reader marks a source whose last fetch failed", async () => {
     assertStringIncludes(sources.html, "state-failed");
   });
 });
+
+Deno.test("reader settings show a banner for development builds", async () => {
+  const handler = await app([], new FsStorage("unused"), undefined, {
+    development: { from: "file://~/stewpot/feeds/cli/main.ts" },
+  });
+  const { html } = await get(handler, "/settings");
+  assertStringIncludes(html, "Development build.");
+  assertStringIncludes(html, "file://~/stewpot/feeds/cli/main.ts");
+  assertStringIncludes(html, "upgrade unavailable");
+  assertEquals(html.includes('data-copy="feeds upgrade"'), false);
+
+  const installed = await get(
+    await app([], new FsStorage("unused")),
+    "/settings",
+  );
+  assertEquals(installed.html.includes("Development build."), false);
+  assertStringIncludes(installed.html, 'data-copy="feeds upgrade"');
+});

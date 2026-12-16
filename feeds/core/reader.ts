@@ -38,6 +38,13 @@ export interface ReaderInfo {
   address?: string;
   /** whether the reader only listens on a loopback address */
   loopback?: boolean;
+  /** whether HTTP Basic authentication is required */
+  auth?: boolean;
+  /**
+   * set when the reader runs from a local checkout instead of an installed
+   * package: where it runs from, for display
+   */
+  development?: { from: string };
   /** storage type, `fs` or `kv` */
   storage?: string;
   /** folder the feeds and items are stored in */

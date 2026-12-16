@@ -45,14 +45,26 @@
       </section>
       <section id="about" aria-labelledby="h-about">
         <h2 id="h-about" class="section-label">About</h2>
-        <div class="panel">
+        {{ if info.development }}
+        <div class="banner dev" role="note">
+          <p><strong>Development build.</strong> Running from <code>{{ info.development.from }}</code>. Upgrades are off here: pull and restart to update.</p>
+        </div>
+        {{ /if }}
+        <div class="panel{{ if info.development }} has-banner{{ /if }}">
           <div class="setting">
-            <div><h3>{{ name }} {{ version }}</h3><p><a href="https://jsr.io/{{ name }}">JSR package</a> · <a href="https://github.com/carlrafting/stewpot">GitHub repository</a></p></div>
+            <div><h3>{{ name }} {{ version }}{{ if info.development }}-dev{{ /if }}</h3><p>{{ if info.development }}Version from your working copy's deno.json. {{ /if }}<a href="https://jsr.io/{{ name }}">JSR package</a> · <a href="https://github.com/carlrafting/stewpot">GitHub repository</a></p></div>
           </div>
+          {{ if info.development }}
+          <div class="setting">
+            <div><h3>Upgrading</h3><p>Pull the latest changes in your working copy, then restart the reader.</p></div>
+            <button type="button" class="btn" disabled>upgrade unavailable</button>
+          </div>
+          {{ else }}
           <div class="setting">
             <div><h3>Upgrading</h3><p>Run this in a terminal, then restart the reader.</p></div>
             <span class="copy"><code class="val">feeds upgrade</code><button type="button" class="btn" data-copy="feeds upgrade">copy</button></span>
           </div>
+          {{ /if }}
         </div>
       </section>
     </div>
