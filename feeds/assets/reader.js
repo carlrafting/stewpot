@@ -1,22 +1,165 @@
-const mixin = (Base) => {
-  return class extends Base {
-    constructor() {
-      super();
-      console.log("created instance of", this);
+// Progressive enhancement for the reader. Every page works without this file:
+// links and forms reach the same views, this only makes them quicker.
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+const errorMessage = (error) =>
+  error instanceof Error ? error.message : String(error);
+
+// Status messages. A message can be carried over a reload with `flash`.
+const toast = $("#toast");
+let toastTimer;
+const say = (text, { sticky = false } = {}) => {
+  if (!toast) return;
+  clearTimeout(toastTimer);
+  toast.textContent = text;
+  if (!sticky && text) {
+    toastTimer = setTimeout(() => (toast.textContent = ""), 6000);
+  }
+};
+const flashKey = "stewpot-flash";
+const reloadWith = (message, url = location.href) => {
+  try {
+    sessionStorage.setItem(flashKey, message);
+  } catch {
+    // ignore: the message is a nicety
+  }
+  location.assign(url);
+};
+try {
+  const flash = sessionStorage.getItem(flashKey);
+  if (flash) {
+    sessionStorage.removeItem(flashKey);
+    say(flash);
+  }
+} catch {
+  // ignore
+}
+
+// Theme picker on the settings page.
+const root = document.documentElement;
+for (const input of $$('[data-theme-picker] input[name="theme"]')) {
+  input.checked = input.value === (root.dataset.theme || "auto");
+  input.addEventListener("change", () => {
+    root.dataset.theme = input.value;
+    try {
+      localStorage.setItem("theme", input.value);
+    } catch {
+      say("Couldn't save the theme in this browser.");
     }
-    connectedCallback() {
-      console.log("connected", this);
+  });
+}
+
+// Subscribe
+const postSubscribe = async (body) => {
+  const response = await fetch("/subscribe", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || response.statusText);
+  return data;
+};
+
+for (const form of $$("form[data-subscribe]")) {
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const input = form.elements.namedItem("url");
+    const button = $("button", form);
+    const url = input.value.trim();
+    if (!url) return;
+    button.disabled = true;
+    say("Subscribing…", { sticky: true });
+    try {
+      let result = await postSubscribe({ url });
+      if (result.confirmationRequired) {
+        if (!confirm(`Subscribe to the feed found at "${result.url}"?`)) {
+          say("");
+          return;
+        }
+        result = await postSubscribe({ url, confirmedUrl: result.url });
+      }
+      const host = new URL(result.feed.url).hostname;
+      reloadWith(
+        `Subscribed to ${host}`,
+        `/?source=${encodeURIComponent(result.feed.id)}`,
+      );
+    } catch (error) {
+      say(`Couldn't subscribe: ${errorMessage(error)}`);
+      input.focus();
+    } finally {
+      button.disabled = false;
     }
-    disconnectedCallback() {
-      console.log("disconnected", this);
-    }
-    adoptedCallback() {
-      console.log("adopted", this);
-    }
-    attributeChangedCallback(name, oldValue, newValue) {
-      console.log("attribute", name, "changed from", oldValue, "to", newValue);
-    }
-  };
+  });
+}
+
+// OPML import, from a file picker or a drop zone.
+const importInput = $('[name="import-file"]');
+
+const describeImport = ({ added, skipped }) => {
+  if (added === 0 && skipped.length === 0) return "No feeds found in the file";
+  if (added === 0) return `No new feeds, skipped ${skipped.length}`;
+  const feeds = added === 1 ? "feed" : "feeds";
+  return skipped.length > 0
+    ? `Imported ${added} ${feeds}, skipped ${skipped.length}`
+    : `Imported ${added} ${feeds}`;
+};
+
+const importFile = async (file) => {
+  say("Importing…", { sticky: true });
+  try {
+    const response = await fetch("/import", {
+      method: "POST",
+      headers: { "content-type": "application/xml" },
+      body: await file.text(),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || response.statusText);
+    if (data.added > 0) reloadWith(describeImport(data), "/sources");
+    else say(describeImport(data));
+  } catch (error) {
+    say(`Couldn't import: ${errorMessage(error)}`);
+  }
+};
+
+document.addEventListener("click", (event) => {
+  if (event.target.closest('[data-action="import"]')) importInput?.click();
+});
+
+importInput?.addEventListener("change", () => {
+  const file = importInput.files?.[0];
+  importInput.value = "";
+  if (file) importFile(file);
+});
+
+for (const zone of $$("[data-drop]")) {
+  zone.addEventListener("dragover", (event) => {
+    if (!event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    zone.classList.add("dragging");
+  });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dragging"));
+  zone.addEventListener("drop", (event) => {
+    event.preventDefault();
+    zone.classList.remove("dragging");
+    const file = event.dataTransfer?.files?.[0];
+    if (file) importFile(file);
+  });
+}
+
+// Fetching. Fetch all goes feed by feed so it can show progress.
+const progress = $(".progress");
+const showProgress = (done, total, name) => {
+  if (!progress) return;
+  progress.hidden = false;
+  $(".label", progress).textContent = `fetching ${done} / ${total}`;
+  $(".now", progress).textContent = name;
+  $(".track i", progress).style.setProperty(
+    "--done",
+    `${(done / total) * 100}%`,
+  );
 };
 
 const parseHTML = (html) => {
@@ -25,280 +168,162 @@ const parseHTML = (html) => {
   return template.content;
 };
 
-const findFeed = (root, id) =>
-  [...root.querySelectorAll("details[data-feed-id]")]
-    .find((el) => el.dataset.feedId === id);
-
-// Keep a feed expanded or collapsed, as the user left it.
-const keepOpenState = (current, updated) => {
-  if (current.open) updated.setAttribute("open", "");
-};
-
-class ToggleDetails extends mixin(HTMLElement) {
-  connectedCallback() {
-    const template = document.querySelector("#toggle-details-template");
-    this.append(document.importNode(template?.content, true));
-    this.addEventListener("click", this.clickHandler);
-  }
-  clickHandler(event) {
-    const details = document.querySelectorAll("details");
-    const target = event.target;
-
-    if (target && target.name === "toggle-state") {
-      const value = target.value;
-
-      if (!value) return;
-
-      if (value === "collapse") {
-        [...details].forEach((el) => {
-          if (el.open) {
-            el.removeAttribute("open");
-          }
-        });
-      }
-      if (value === "expand") {
-        [...details].forEach((el) => {
-          if (!el.open) {
-            el.setAttribute("open", "");
-          }
-        });
-      }
-    }
-  }
-}
-
-class ToggleTheme extends mixin(HTMLElement) {
-  static #rootElement = document.querySelector(":root");
-  static #templateElement = document.querySelector("#toggle-theme-template");
-  static #storeKey = "theme";
-  static #themes = ["auto", "light", "dark"];
-
-  connectedCallback() {
-    this.append(
-      document.importNode(ToggleTheme.#templateElement.content, true),
-    );
-    this.addEventListener("submit", this.submitHandler);
-    this.updateButton();
-  }
-
-  get value() {
-    return localStorage.getItem(ToggleTheme.#storeKey) ||
-      ToggleTheme.#rootElement.dataset.theme;
-  }
-
-  set value(theme) {
-    ToggleTheme.#rootElement.dataset.theme = theme;
-    localStorage.setItem(ToggleTheme.#storeKey, theme);
-  }
-
-  toggleTheme() {
-    const themes = ToggleTheme.#themes;
-    const nextIndex = (themes.indexOf(this.value) + 1) % themes.length;
-    this.value = themes[nextIndex];
-  }
-
-  updateButton() {
-    const button = this.querySelector("button");
-    button.textContent = this.value;
-  }
-
-  submitHandler(event) {
-    event.preventDefault();
-    this.toggleTheme();
-    this.updateButton();
-  }
-}
-
-class FetchItems extends mixin(HTMLElement) {
-  static tagName = "fetch-items";
-  static #templateElement = document.querySelector("#fetch-items-template");
-  static observedAttributes = ["for"];
-  connectedCallback() {
-    this.append(document.importNode(FetchItems.#templateElement.content, true));
-    this.addEventListener("click", (event) => this.clickHandler(event));
-  }
-  replaceWithUpdatedFeed(html) {
-    const updated = parseHTML(html).querySelector("details[data-feed-id]");
-    const current = this.closest("details");
-    if (!updated || !current) throw new Error("unexpected response");
-    keepOpenState(current, updated);
-    current.replaceWith(updated);
-  }
-  async clickHandler(event) {
-    const button = this.querySelector("button");
-    if (!button || !button.contains(event.target)) return;
-
-    // This element lives inside <summary>; don't toggle the <details>.
-    event.preventDefault();
-    event.stopPropagation();
-
-    const id = this.getAttribute("for");
-    if (!id || button.disabled) return;
-
-    const label = button.textContent;
-    button.disabled = true;
-    button.textContent = "Fetching…";
-    button.removeAttribute("title");
-
-    try {
-      const response = await fetch(`/fetch/${encodeURIComponent(id)}`, {
-        method: "POST",
-      });
-      if (!response.ok) {
-        throw new Error(await response.text() || response.statusText);
-      }
-      this.replaceWithUpdatedFeed(await response.text());
-    } catch (error) {
-      button.textContent = label;
-      button.title = `Unable to fetch feed: ${
-        error instanceof Error ? error.message : String(error)
-      }`;
-      button.disabled = false;
-    }
-  }
-}
-
-customElements.define("toggle-theme", ToggleTheme);
-customElements.define("toggle-details", ToggleDetails);
-customElements.define("fetch-items", FetchItems);
-
-const feedList = document.querySelector("main");
-
-const replaceFeedList = (html) => {
-  const updated = parseHTML(html);
-  for (const current of feedList.querySelectorAll("details[data-feed-id]")) {
-    const match = findFeed(updated, current.dataset.feedId);
-    if (match) keepOpenState(current, match);
-  }
-  feedList.replaceChildren(updated);
-};
-
-// One shared status region for every header toolbar action. Actions can
-// overlap (e.g. Subscribe while Fetch All runs), so each action gets a token.
-// Any message (progress, result or error) replaces what is shown and takes
-// ownership; clearing only happens while the action still owns the status, so
-// a quiet success never wipes another action's message.
-const toolbarStatus = document.querySelector("#toolbar-status");
-let statusOwner = null;
-
-const setStatus = (owner, text) => {
-  if (!text && statusOwner !== owner) return;
-  statusOwner = text ? owner : null;
-  if (toolbarStatus) toolbarStatus.textContent = text;
-};
-
-const claimStatus = (text) => {
-  const owner = Symbol();
-  setStatus(owner, text);
-  return owner;
-};
-
-const errorMessage = (error) =>
-  error instanceof Error ? error.message : String(error);
-
-const subscribeButton = document.querySelector('[name="subscribe"]');
-
-const postSubscribe = async (body) => {
-  const response = await fetch("/subscribe", {
+const fetchOne = async (id) => {
+  const card = $$("[data-feed-id]").find((el) => el.dataset.feedId === id);
+  card?.classList.add("busy");
+  const response = await fetch(`/fetch/${encodeURIComponent(id)}`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
   });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data.error || response.statusText);
+  if (response.ok) {
+    const updated = parseHTML(await response.text()).firstElementChild;
+    if (card && updated) card.replaceWith(updated);
+    return true;
   }
-  return data;
+  card?.classList.remove("busy");
+  return false;
 };
 
-subscribeButton?.addEventListener("click", async () => {
-  const input = prompt("Feed URL to subscribe to:");
-  if (!input || !input.trim()) return;
+const sources = () =>
+  $$(".sidebar a[data-source]").map((link) => ({
+    id: link.dataset.source,
+    name: $(".name", link)?.textContent ?? "",
+  }));
 
-  subscribeButton.disabled = true;
-  const status = claimStatus("Subscribing…");
-
-  try {
-    let result = await postSubscribe({ url: input.trim() });
-    if (result.confirmationRequired) {
-      if (!confirm(`Subscribe to discovered feed at "${result.url}"?`)) {
-        setStatus(status, "");
-        return;
+for (const button of $$('[name="fetch-all"]')) {
+  button.addEventListener("click", async () => {
+    const list = sources();
+    if (list.length === 0) return;
+    for (const other of $$('[name="fetch-all"], [data-fetch]')) {
+      other.disabled = true;
+    }
+    let failed = 0;
+    for (const [index, source] of list.entries()) {
+      showProgress(index, list.length, source.name);
+      try {
+        if (!(await fetchOne(source.id))) failed++;
+      } catch {
+        failed++;
       }
-      result = await postSubscribe({
-        url: input.trim(),
-        confirmedUrl: result.url,
-      });
     }
-    feedList.append(parseHTML(result.html));
-    setStatus(status, "");
-  } catch (error) {
-    setStatus(status, `Unable to subscribe: ${errorMessage(error)}`);
-  } finally {
-    subscribeButton.disabled = false;
-  }
-});
+    showProgress(list.length, list.length, "");
+    const fetched = `${list.length} ${list.length === 1 ? "feed" : "feeds"}`;
+    reloadWith(
+      failed ? `Fetched ${fetched}, ${failed} failed` : `Fetched ${fetched}`,
+    );
+  });
+}
 
-const fetchAllButton = document.querySelector('[name="fetch-all"]');
-
-fetchAllButton?.addEventListener("click", async () => {
-  if (!(fetchAllButton instanceof HTMLButtonElement)) return;
-
-  fetchAllButton.disabled = true;
-  const status = claimStatus("Fetching feeds…");
-
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-fetch]");
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  const label = button.textContent;
+  button.textContent = "fetching…";
   try {
-    const response = await fetch("/fetch-all", { method: "POST" });
-    if (!response.ok) {
-      throw new Error(await response.text() || response.statusText);
-    }
-    replaceFeedList(await response.text());
-    setStatus(status, "");
+    const ok = await fetchOne(button.dataset.fetch);
+    reloadWith(ok ? "Fetched" : "Couldn't fetch this feed");
   } catch (error) {
-    setStatus(status, `Unable to fetch feeds: ${errorMessage(error)}`);
-  } finally {
-    fetchAllButton.disabled = false;
+    say(`Couldn't fetch: ${errorMessage(error)}`);
+    button.textContent = label;
+    button.disabled = false;
   }
 });
 
-const importButton = document.querySelector('[name="import"]');
-const importInput = document.querySelector('[name="import-file"]');
+// Copy buttons
+for (const button of $$("[data-copy]")) {
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(button.dataset.copy);
+      say("Copied");
+    } catch {
+      say("Couldn't copy. Select the text and copy it instead.");
+    }
+  });
+}
 
-const describeImport = ({ added, skipped }) => {
-  if (added === 0 && skipped.length === 0) return "No feeds found in file";
-  if (added === 0) return `No new feeds, skipped ${skipped.length}`;
-  const feeds = added === 1 ? "feed" : "feeds";
-  return skipped.length > 0
-    ? `Imported ${added} ${feeds}, skipped ${skipped.length}`
-    : `Imported ${added} ${feeds}`;
+// River: open items in the reading pane without reloading the page, on
+// screens wide enough to show the river and the pane side by side.
+const pane = $("#pane");
+const wide = matchMedia("(min-width: 1181px)");
+
+const selectItem = (key) => {
+  for (const item of $$(".item")) {
+    const on = item.dataset.key === key;
+    item.classList.toggle("on", on);
+    const link = $("h3 a", item);
+    if (on) link.setAttribute("aria-current", "true");
+    else link.removeAttribute("aria-current");
+  }
 };
 
-importButton?.addEventListener("click", () => importInput?.click());
-
-importInput?.addEventListener("change", async () => {
-  const file = importInput.files?.[0];
-  if (!file) return;
-
-  importButton.disabled = true;
-  const status = claimStatus("Importing…");
-
+const openItem = async (href, { push = true } = {}) => {
+  const url = new URL(href, location.href);
   try {
-    const response = await fetch("/import", {
-      method: "POST",
-      headers: { "content-type": "application/xml" },
-      body: await file.text(),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(data.error || response.statusText);
-    }
-    if (data.html) feedList.append(parseHTML(data.html));
-    setStatus(status, describeImport(data));
-  } catch (error) {
-    setStatus(status, `Unable to import: ${errorMessage(error)}`);
-  } finally {
-    importButton.disabled = false;
-    // Allow picking the same file again.
-    importInput.value = "";
+    const response = await fetch(`/pane${url.search}`);
+    if (!response.ok) throw new Error(response.statusText);
+    pane.innerHTML = await response.text();
+    selectItem(url.searchParams.get("item"));
+    if (push) history.pushState(null, "", url);
+    document.body.classList.toggle("has-open", url.searchParams.has("item"));
+  } catch {
+    location.assign(url);
   }
-});
+};
+
+if (pane) {
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest(".item h3 a, .pane .pager a");
+    if (!link || !wide.matches) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) {
+      return;
+    }
+    event.preventDefault();
+    openItem(link.href);
+  });
+
+  addEventListener("popstate", () => {
+    if (wide.matches) openItem(location.href, { push: false });
+    else location.reload();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey) return;
+    if (event.altKey || event.target.closest("input, textarea, select")) {
+      return;
+    }
+    const items = $$(".item");
+    if (event.key === "j" || event.key === "k") {
+      if (items.length === 0) return;
+      const current = items.findIndex((item) => item.classList.contains("on"));
+      const next = event.key === "j"
+        ? Math.min(current + 1, items.length - 1)
+        : Math.max(current - 1, 0);
+      const link = $("h3 a", items[current === -1 ? 0 : next]);
+      link.focus({ preventScroll: true });
+      link.scrollIntoView({ block: "nearest" });
+      if (wide.matches) openItem(link.href);
+      else location.assign(link.href);
+    } else if (event.key === "o") {
+      const original = $(".pane .r a");
+      if (original) open(original.href, "_blank", "noopener,noreferrer");
+    }
+  });
+}
+
+// Settings: mark the section in view in the menu on the right.
+const toc = $(".toc");
+if (toc && "IntersectionObserver" in globalThis) {
+  const links = $$("a", toc);
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      for (const link of links) {
+        link.classList.toggle(
+          "on",
+          link.getAttribute("href") === `#${entry.target.id}`,
+        );
+      }
+    }
+  }, { root: $("main"), rootMargin: "0px 0px -70% 0px" });
+  for (const section of $$(".sections section")) observer.observe(section);
+}

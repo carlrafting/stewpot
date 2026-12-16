@@ -1,5 +1,9 @@
 import { assertEquals, assertThrows } from "@std/assert";
-import { resolveReaderAuth, resolveReaderHostname } from "./server.ts";
+import {
+  displayPath,
+  resolveReaderAuth,
+  resolveReaderHostname,
+} from "./server.ts";
 
 Deno.test("reader hostname prioritizes explicit settings and defaults to loopback", () => {
   assertEquals(resolveReaderHostname(undefined, undefined), "127.0.0.1");
@@ -25,4 +29,10 @@ Deno.test("reader auth is required for non-loopback binds", () => {
     Error,
     "Non-loopback reader binding requires",
   );
+});
+
+Deno.test("displayPath shortens paths in the home folder", () => {
+  assertEquals(displayPath("/home/a/.stewpot", "/home/a"), "~/.stewpot");
+  assertEquals(displayPath("/srv/feeds", "/home/a"), "/srv/feeds");
+  assertEquals(displayPath("/home/ab", "/home/a"), "/home/ab");
 });

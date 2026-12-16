@@ -1,0 +1,28 @@
+<aside class="sidebar">
+  <a class="brand" href="/" aria-label="stewpot feeds, Everything">{{ include "partials/logo.html.vto" }}<span>feeds</span></a>
+  {{ include "partials/add-form.html.vto" }}
+  <nav class="nav" aria-labelledby="nav-read">
+    <h2 id="nav-read">Read</h2>
+    <a href="/"{{ if page === "river" && !current }} aria-current="page"{{ /if }}>Everything<span class="c">{{ String(itemTotal) }}</span></a>
+  </nav>
+  <nav class="nav" aria-labelledby="nav-sources">
+    <h2 id="nav-sources">Sources</h2>
+    {{ if sources.length === 0 }}
+    <p class="none">No sources yet.</p>
+    {{ /if }}
+    {{ for source of sources }}
+    <a href="/?source={{ source.id }}" data-source="{{ source.id }}"{{ if current && current.id === source.id }} aria-current="page"{{ /if }}{{ if source.state === "failed" }} class="failed"{{ /if }}><i class="sw sw-{{ source.swatch }}"></i><span class="name">{{ source.hostname }}</span><span class="c">{{ if source.state === "failed" }}failed{{ else }}{{ String(source.itemCount) }}{{ /if }}</span></a>
+    {{ /for }}
+  </nav>
+  <nav class="nav" aria-labelledby="nav-manage">
+    <h2 id="nav-manage">Manage</h2>
+    <a href="/sources"{{ if page === "sources" }} aria-current="page"{{ /if }}>Sources<span class="c">{{ String(sources.length) }}</span></a>
+    <a href="/settings"{{ if page === "settings" }} aria-current="page"{{ /if }}>Settings</a>
+  </nav>
+  <div class="foot">
+    {{ if lastFetchedAgo }}<span>fetched {{ lastFetchedAgo }}</span>{{ else if sources.length }}<span>not fetched yet</span>{{ else }}<span>no feeds yet</span>{{ /if }}
+    {{ if sources.length }}<span>{{ String(sources.length) }} {{ sources.length === 1 ? "feed" : "feeds" }} · opml <a href="/export.opml" download="subscriptions.opml" title="Export OPML" aria-label="Export OPML">↓</a> <button type="button" class="link" data-action="import" title="Import OPML" aria-label="Import OPML">↑</button></span>{{ /if }}
+    <span>{{ name }} {{ version }}</span>
+  </div>
+  <input type="file" name="import-file" accept=".opml,.xml,text/x-opml,application/xml,text/xml" hidden>
+</aside>

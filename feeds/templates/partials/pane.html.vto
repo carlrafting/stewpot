@@ -1,0 +1,20 @@
+{{ if open }}
+<div class="bar">
+  <a class="back" href="{{ backHref }}" aria-label="Back to the list">←</a>
+  <span class="where"><i class="sw sw-{{ open.view.swatch }}"></i>{{ open.view.hostname }} · {{ open.view.format }}{{ if open.position }} · {{ open.position }}{{ /if }}</span>
+  <span class="r">
+    {{ if open.view.url }}<a class="btn" href="{{ open.view.url }}" target="_blank" rel="noopener noreferrer">↗ open</a>{{ /if }}
+  </span>
+</div>
+<iframe class="article" title="{{ open.view.title }}" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" srcdoc="{{ open.doc }}"></iframe>
+<nav class="pager" aria-label="Items">
+  {{ if open.prev }}<a class="btn" href="{{ open.prev }}" rel="prev">← previous</a>{{ else }}<span></span>{{ /if }}
+  {{ if open.next }}<a class="btn primary" href="{{ open.next }}" rel="next">next →</a>{{ /if }}
+</nav>
+{{ else }}
+<div class="nothing">
+  <div class="box">nothing open</div>
+  <p>Pick an item to read it here.</p>
+  <p class="keys"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>o</kbd> open original</p>
+</div>
+{{ /if }}

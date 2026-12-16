@@ -608,7 +608,7 @@ variables for HTTP Basic authentication.`,
     options: Options,
     _deps: Deps,
     config: Configuration,
-    _paths: Paths,
+    paths: Paths,
     _args: ParsedArguments,
     feeds: FeedData[],
     store: FsStorage | KvStorage,
@@ -616,7 +616,7 @@ variables for HTTP Basic authentication.`,
     if (options.help) {
       return printCommandHelp(reader);
     }
-    await createServer(config, options, feeds, store);
+    await createServer(config, options, feeds, store, paths?.root);
   },
 };
 

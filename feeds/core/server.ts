@@ -4,13 +4,14 @@ import type { FeedData } from "./main.ts";
 import type { FsStorage, KvStorage } from "./storage.ts";
 import type { Configuration } from "./config.ts";
 import app from "./reader.ts";
-import type { ReaderAuth } from "./reader.ts";
+import type { ReaderAuth, ReaderInfo } from "./reader.ts";
 
 export async function createServer(
   config: Configuration,
   options: Options,
   feeds: FeedData[],
   store: FsStorage | KvStorage,
+  root?: string,
 ): Promise<void> {
   const optionHostname = typeof options?.hostname === "string"
     ? options.hostname
@@ -26,13 +27,21 @@ export async function createServer(
   );
   const controller = new AbortController();
   const signal = controller.signal;
-  const handler = await app(feeds, store, auth);
   const envPort = Deno.env.get("PORT");
   const configuredPort = envPort || (options.port ?? config?.reader?.port);
   const port = configuredPort === undefined ? 8000 : Number(configuredPort);
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new RangeError(`invalid reader port: ${configuredPort}`);
   }
+  const info: ReaderInfo = {
+    address: hostname.includes(":")
+      ? `[${hostname}]:${port}`
+      : `${hostname}:${port}`,
+    loopback: auth === undefined,
+    storage: config?.storage?.type ?? "fs",
+    root: root ? displayPath(root) : undefined,
+  };
+  const handler = await app(feeds, store, auth, info);
   const serveOptions: Deno.ServeTcpOptions = {
     hostname,
     port,
@@ -91,4 +100,24 @@ export function resolveReaderAuth(
     );
   }
   return { username, password };
+}
+
+/** Shortens a path in the home folder to `~/…` for display. */
+export function displayPath(path: string, home = homeDirectory()): string {
+  if (
+    home &&
+    (path === home || path.startsWith(`${home}/`) ||
+      path.startsWith(`${home}\\`))
+  ) {
+    return `~${path.slice(home.length)}`;
+  }
+  return path;
+}
+
+function homeDirectory(): string | undefined {
+  try {
+    return Deno.env.get("HOME") ?? Deno.env.get("USERPROFILE");
+  } catch {
+    return undefined;
+  }
 }

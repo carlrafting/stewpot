@@ -1,0 +1,6 @@
+<li class="item{{ if selected === item.key }} on{{ /if }}" data-key="{{ item.key }}">
+  <time class="t"{{ if item.date }} datetime="{{ item.date.toISOString() }}"{{ /if }}>{{ item.time || item.shortDate }}</time>
+  <span class="src"><i class="sw sw-{{ item.swatch }}"></i>{{ item.hostname }}<span class="t-inline">{{ item.time }}</span></span>
+  <h3><a href="{{ itemHref(item) }}"{{ if selected === item.key }} aria-current="true"{{ /if }}>{{ item.title }}</a></h3>
+  {{ if item.summary }}<p>{{ item.summary }}</p>{{ /if }}
+</li>

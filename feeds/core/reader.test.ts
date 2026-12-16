@@ -76,17 +76,19 @@ Deno.test("reader renders feeds and escapes feed content", async () => {
       html,
       `<title>${denoConfig.name} - v${denoConfig.version}</title>`,
     );
-    assertStringIncludes(html, "<h3>example.com</h3>");
+    assertStringIncludes(html, '<span class="name">example.com</span>');
     assertStringIncludes(html, 'href="/styles.css"');
     assertStringIncludes(html, 'src="/reader.js"');
+    assertStringIncludes(html, 'src="/theme.js"');
     assertStringIncludes(html, 'name="fetch-all"');
-    assertStringIncludes(html, 'id="toggle-theme-template"');
-    assertStringIncludes(html, 'id="toggle-details-template"');
-    assertStringIncludes(html, 'id="fetch-items-template"');
-    assertStringIncludes(html, 'for="feed-1"');
-    assertStringIncludes(html, "https://example.com/article");
+    assertStringIncludes(html, 'data-source="feed-1"');
+    assertStringIncludes(html, "/?item=feed-1%2Fitem-1");
     assertStringIncludes(html, "&lt;script&gt;unsafe&lt;/script&gt;");
     assertEquals(html.includes("<script>unsafe</script>"), false);
+    assertStringIncludes(
+      response.headers.get("content-security-policy") ?? "",
+      "script-src 'self'",
+    );
   } finally {
     await Deno.remove(directory, { recursive: true });
   }
@@ -167,7 +169,7 @@ Deno.test("reader serves its icon and returns 404 for unknown paths", async () =
   );
   assertStringIncludes(
     await cssResponse.text(),
-    "@layer reset, base, colors, theme, utils, scratch;",
+    "@layer reset, tokens, base, layout, components, states;",
   );
   assertEquals(jsResponse.status, 200);
   assertEquals(
@@ -201,7 +203,7 @@ Deno.test("reader renders feeds without cached item files", async () => {
 
     const html = await response.text();
     assertEquals(response.status, 200);
-    assertStringIncludes(html, "<h3>example.com</h3>");
+    assertStringIncludes(html, '<span class="name">example.com</span>');
   } finally {
     await Deno.remove(directory, { recursive: true });
   }
@@ -271,7 +273,7 @@ Deno.test("reader fetch route fetches a single feed", async () => {
     assertEquals(response.status, 200);
     const fragment = await response.text();
     assertStringIncludes(fragment, 'data-feed-id="feed-b"');
-    assertStringIncludes(fragment, "<h3>example.com</h3>");
+    assertStringIncludes(fragment, '<a href="/?source=feed-b">example.com</a>');
     assertEquals(fragment.includes('data-feed-id="feed-a"'), false);
     assertEquals(requested.length > 0, true);
     assertEquals(requested.every((url) => url.includes("/b.xml")), true);
@@ -524,4 +526,171 @@ Deno.test("reader import route rejects invalid requests", async () => {
   } finally {
     await Deno.remove(directory, { recursive: true });
   }
+});
+
+const withItems = async (
+  run: (handler: Deno.ServeDefaultExport, feed: FeedData) => Promise<void>,
+  items: unknown[] = [{
+    id: "item-1",
+    feed: "feed-1",
+    title: "Hello <b>world</b>",
+    url: "https://example.com/hello",
+    published: "2026-12-15T20:41:00Z",
+    content:
+      '<p>Body text</p><script>alert(1)</script><img src=x onerror="alert(2)">',
+  }, {
+    id: "https://example.com/second",
+    feed: "feed-1",
+    title: "Second",
+    url: "https://example.com/second",
+    published: "2026-12-14T10:00:00Z",
+    content: "<p>More</p>",
+  }],
+) => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const feed: FeedData = {
+      id: "feed-1",
+      url: "https://example.com/rss.xml",
+      format: "rss",
+      fetch_timestamp: "2026-12-15T21:00:00Z",
+    };
+    await Deno.mkdir(join(directory, "items"));
+    await Deno.writeTextFile(
+      join(directory, "items", "feed-1.json"),
+      JSON.stringify(items),
+    );
+    const store = new FsStorage(join(directory, "feeds.json"));
+    await store.saveFeeds([feed]);
+    const handler = await app([feed], store, undefined, {
+      address: "127.0.0.1:8000",
+      loopback: true,
+      storage: "fs",
+      root: "~/.stewpot/feeds",
+    });
+    await run(handler, feed);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+};
+
+const get = async (handler: Deno.ServeDefaultExport, path: string) => {
+  const response = await handler.fetch(
+    new Request(`http://localhost${path}`),
+    handlerInfo,
+  );
+  return { response, html: await response.text() };
+};
+
+Deno.test("reader shows the river grouped by day, newest first", async () => {
+  await withItems(async (handler) => {
+    const { response, html } = await get(handler, "/");
+    assertEquals(response.status, 200);
+    assertStringIncludes(html, "Everything");
+    assertStringIncludes(html, "Hello &lt;b&gt;world&lt;/b&gt;");
+    assertEquals(html.indexOf("Hello") < html.indexOf("Second"), true);
+    assertStringIncludes(html, "nothing open");
+  });
+});
+
+Deno.test("reader opens an item in a sandboxed reading pane", async () => {
+  await withItems(async (handler) => {
+    const { response, html } = await get(handler, "/?item=feed-1%2Fitem-1");
+    assertEquals(response.status, 200);
+    assertStringIncludes(html, 'class="page-river with-pane has-open"');
+    assertStringIncludes(
+      html,
+      'sandbox="allow-popups allow-popups-to-escape-sandbox"',
+    );
+    // Feed HTML only appears escaped inside the iframe's srcdoc attribute.
+    assertEquals(html.includes("<script>alert(1)</script>"), false);
+    assertEquals(html.includes('onerror="alert(2)"'), false);
+    assertStringIncludes(html, "&lt;script&gt;alert(1)&lt;/script&gt;");
+    assertStringIncludes(html, "1 of 2");
+    assertStringIncludes(
+      html,
+      'href="/?item=feed-1%2Fhttps%3A%2F%2Fexample.com%2Fsecond" rel="next"',
+    );
+
+    const pane = await get(
+      handler,
+      "/pane?item=feed-1%2Fhttps%3A%2F%2Fexample.com%2Fsecond",
+    );
+    assertEquals(pane.response.status, 200);
+    assertStringIncludes(pane.html, "<iframe");
+    assertStringIncludes(pane.html, "2 of 2");
+    assertEquals(pane.html.includes("<html"), false);
+
+    const missing = await get(handler, "/pane?item=feed-1%2Fnope");
+    assertEquals(missing.response.status, 404);
+  });
+});
+
+Deno.test("reader filters the river by source", async () => {
+  await withItems(async (handler) => {
+    const { response, html } = await get(handler, "/?source=feed-1");
+    assertEquals(response.status, 200);
+    assertStringIncludes(html, "<h1>example.com</h1>");
+    assertStringIncludes(html, 'data-fetch="feed-1"');
+    assertStringIncludes(html, "/?source=feed-1&amp;item=feed-1%2Fitem-1");
+
+    const unknown = await get(handler, "/?source=nope");
+    assertEquals(unknown.response.status, 404);
+  });
+});
+
+Deno.test("reader shows an empty state for a source without items", async () => {
+  await withItems(async (handler) => {
+    const { html } = await get(handler, "/?source=feed-1");
+    assertStringIncludes(html, "example.com hasn't posted yet");
+  }, []);
+});
+
+Deno.test("reader shows first-run help without subscriptions", async () => {
+  const handler = await app([], new FsStorage("unused"));
+  const { response, html } = await get(handler, "/");
+  assertEquals(response.status, 200);
+  assertStringIncludes(html, "Add your first feed");
+  assertStringIncludes(html, "nothing simmering yet");
+  assertEquals(html.includes('id="pane"'), false);
+});
+
+Deno.test("reader shows source cards", async () => {
+  await withItems(async (handler) => {
+    const { response, html } = await get(handler, "/sources");
+    assertEquals(response.status, 200);
+    assertStringIncludes(html, 'data-feed-id="feed-1"');
+    assertStringIncludes(html, "rss · 2 items");
+    assertStringIncludes(html, 'href="/export.opml"');
+    assertStringIncludes(html, 'data-action="import"');
+  });
+});
+
+Deno.test("reader shows server settings read-only", async () => {
+  await withItems(async (handler) => {
+    const { response, html } = await get(handler, "/settings");
+    assertEquals(response.status, 200);
+    assertStringIncludes(html, "127.0.0.1:8000");
+    assertStringIncludes(html, "off · loopback");
+    assertStringIncludes(html, "~/.stewpot/feeds");
+    assertStringIncludes(html, `${denoConfig.name} ${denoConfig.version}`);
+  });
+});
+
+Deno.test("reader marks a source whose last fetch failed", async () => {
+  await withItems(async (handler) => {
+    using _ = stubFeedFetch(() => new Response("nope", { status: 404 }));
+    const failed = await handler.fetch(
+      new Request("http://localhost/fetch/feed-1", { method: "POST" }),
+      handlerInfo,
+    );
+    assertEquals(failed.status, 502);
+    await failed.body?.cancel();
+
+    const { html } = await get(handler, "/?source=feed-1");
+    assertStringIncludes(html, "This feed couldn't be fetched");
+    assertStringIncludes(html, "older items, still readable");
+    const sources = await get(handler, "/sources");
+    assertStringIncludes(sources.html, "state-failed");
+  });
 });

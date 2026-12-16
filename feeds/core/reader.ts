@@ -1,21 +1,51 @@
 import vento from "ventojs/mod.js";
 import { UrlLoader } from "ventojs/loaders/url.js";
 import type { FsStorage, KvStorage } from "./storage.ts";
+import type { FeedItem } from "./main.ts";
 import denoConfig from "../deno.json" with { type: "json" };
 import {
   ConfirmationRequiredError,
   type FeedData,
-  fetchAllFeeds,
   fetchFeed,
   subscribeToFeed,
   SubscriptionError,
 } from "./main.ts";
 import { feedsToOpml, importOpml } from "./opml.ts";
+import {
+  articleDocument,
+  type FetchState,
+  groupByDay,
+  itemKey,
+  type ItemView,
+  parseDate,
+  parseItemKey,
+  sortNewestFirst,
+  type SourceView,
+  swatches,
+  timeAgo,
+  toItemView,
+  toSourceView,
+} from "./view.ts";
 
 export interface ReaderAuth {
   username: string;
   password: string;
 }
+
+/** Facts about the running reader, shown read-only on the settings page. */
+export interface ReaderInfo {
+  /** where the reader listens, e.g. `127.0.0.1:8000` */
+  address?: string;
+  /** whether the reader only listens on a loopback address */
+  loopback?: boolean;
+  /** storage type, `fs` or `kv` */
+  storage?: string;
+  /** folder the feeds and items are stored in */
+  root?: string;
+}
+
+/** The river shows at most this many items; a source view shows them all. */
+const riverLimit = 300;
 
 const htmlContentType = {
   "content-type": "text/html; charset=utf-8",
@@ -29,6 +59,22 @@ const cssContentType = {
 const jsContentType = {
   "content-type": "text/javascript; charset=utf-8",
 };
+
+// Feed content is shown in a sandboxed iframe; this keeps anything that slips
+// through from running scripts or posting forms in the reader's own page.
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src * data:",
+  "media-src *",
+  "frame-src 'self'",
+  "form-action 'self'",
+  // The reading pane's document sets a base URL so relative links in feed
+  // content point at the feed's site; it inherits this policy.
+  "base-uri 'self' https: http:",
+  "object-src 'none'",
+].join("; ");
 
 const opmlContentTypes = ["application/xml", "text/xml", "text/x-opml"];
 const maxImportBytes = 1024 * 1024;
@@ -54,10 +100,13 @@ export async function app(
   feeds: FeedData[],
   store: FsStorage | KvStorage,
   auth?: ReaderAuth,
+  info: ReaderInfo = {},
 ): Promise<Deno.ServeDefaultExport> {
   const css = await fetchFile("../assets/styles.css");
   const js = await fetchFile("../assets/reader.js");
+  const themeJs = await fetchFile("../assets/theme.js");
   const icon = await fetchFile("../assets/rss-icon.svg");
+  const mark = await fetchFile("../assets/stewpot-mark.svg");
   const templates = vento({
     includes: new UrlLoader(new URL("../templates/", import.meta.url)),
     autoescape: true,
@@ -70,16 +119,135 @@ export async function app(
     expectedCredentials = btoa(binary);
   }
 
-  const toPageFeed = async (feed: FeedData) => ({
-    ...feed,
-    hostname: new URL(feed.url).hostname,
-    items: await store.loadItems(feed.id),
-  });
+  // Outcome of each feed's last fetch while this reader runs. Fetch failures
+  // aren't stored, so a restart forgets them.
+  const fetchStates = new Map<string, FetchState>();
 
-  const renderFeed = async (feed: FeedData) =>
-    (await templates.run("partials/feed.html.vto", {
-      feed: await toPageFeed(feed),
+  const runFetch = async (feed: FeedData) => {
+    const status = await fetchFeed(feed, feeds, store);
+    fetchStates.set(feed.id, { status, at: new Date() });
+    return status;
+  };
+
+  interface Snapshot {
+    sources: SourceView[];
+    items: Map<string, { item: FeedItem; feed: FeedData; view: ItemView }>;
+    views: ItemView[];
+  }
+
+  const snapshot = async (now = new Date()): Promise<Snapshot> => {
+    const items: Snapshot["items"] = new Map();
+    const sources: SourceView[] = [];
+    const views: ItemView[] = [];
+    for (const [index, feed] of feeds.entries()) {
+      const swatch = swatches[index % swatches.length];
+      const feedViews: ItemView[] = [];
+      for (const item of await store.loadItems(feed.id)) {
+        const view = toItemView(item, feed, swatch, now);
+        // Items keep the feed they were loaded for, even if stored without it.
+        view.key = itemKey({ feed: feed.id, id: item.id });
+        items.set(view.key, { item, feed, view });
+        feedViews.push(view);
+      }
+      views.push(...feedViews);
+      sources.push(
+        toSourceView(feed, index, feedViews, fetchStates.get(feed.id), now),
+      );
+    }
+    return { sources, items, views };
+  };
+
+  const common = (data: Snapshot, now = new Date()) => {
+    const fetched = feeds
+      .map((feed) => parseDate(feed.fetch_timestamp)?.getTime() ?? 0)
+      .reduce((a, b) => Math.max(a, b), 0);
+    return {
+      name: denoConfig.name,
+      version: denoConfig.version,
+      sources: data.sources,
+      itemTotal: data.views.length,
+      lastFetchedAgo: fetched ? timeAgo(new Date(fetched), now) : undefined,
+      info,
+    };
+  };
+
+  const renderCard = async (feed: FeedData) => {
+    const data = await snapshot();
+    const source = data.sources.find((entry) => entry.id === feed.id);
+    return (await templates.run("partials/source-card.html.vto", { source }))
+      .content;
+  };
+
+  const renderCards = async () =>
+    (await templates.run("partials/source-cards.html.vto", {
+      sources: (await snapshot()).sources,
     })).content;
+
+  /** Data for the river page and its reading pane. */
+  const riverData = async (url: URL) => {
+    const data = await snapshot();
+    const sourceId = url.searchParams.get("source");
+    const current = sourceId
+      ? data.sources.find((source) => source.id === sourceId)
+      : undefined;
+    const all = sortNewestFirst(
+      current
+        ? data.views.filter((view) => view.feedId === current.id)
+        : data.views,
+    );
+    const shown = current ? all : all.slice(0, riverLimit);
+    const query = (key?: string) => {
+      const params = new URLSearchParams();
+      if (current) params.set("source", current.id);
+      if (key) params.set("item", key);
+      const search = params.toString();
+      return search ? `/?${search}` : "/";
+    };
+
+    const selected = parseItemKey(url.searchParams.get("item"));
+    const key = selected ? itemKey(selected) : undefined;
+    const entry = key ? data.items.get(key) : undefined;
+    let open;
+    if (entry) {
+      const index = shown.findIndex((view) => view.key === key);
+      open = {
+        view: entry.view,
+        doc: articleDocument(entry.item, entry.view),
+        position: index >= 0 ? `${index + 1} of ${shown.length}` : undefined,
+        prev: index > 0 ? query(shown[index - 1].key) : undefined,
+        next: index >= 0 && index < shown.length - 1
+          ? query(shown[index + 1].key)
+          : undefined,
+      };
+    }
+    return {
+      ...common(data),
+      current,
+      groups: groupByDay(shown),
+      shown: shown.length,
+      truncated: shown.length < all.length,
+      selected: entry ? key : undefined,
+      open,
+      backHref: query(),
+      itemHref: (item: ItemView) => query(item.key),
+      notFound: Boolean(sourceId && !current),
+    };
+  };
+
+  const page = async (
+    template: string,
+    data: Record<string, unknown>,
+    status = 200,
+  ) => {
+    const result = await templates.run(template, {
+      title: `${denoConfig.name} - v${denoConfig.version}`,
+      ...data,
+    });
+    const headers = new Headers(htmlContentType);
+    headers.set("content-security-policy", contentSecurityPolicy);
+    if (auth) headers.set("cache-control", "no-store");
+    return new Response(result.content, { status, headers });
+  };
 
   return {
     async fetch(request: Request): Promise<Response> {
@@ -106,12 +274,11 @@ export async function app(
         }
 
         try {
-          await fetchAllFeeds(feeds, store);
+          for (const feed of [...feeds]) await runFetch(feed);
           await store.saveFeeds(feeds);
-          const fragment = await templates.run("partials/feeds.html.vto", {
-            feeds: await Promise.all(feeds.map(toPageFeed)),
+          return new Response(await renderCards(), {
+            headers: htmlContentType,
           });
-          return new Response(fragment.content, { headers: htmlContentType });
         } catch (error) {
           console.error("failed to fetch all feeds", error);
           return new Response("Failed to fetch feeds", { status: 500 });
@@ -137,14 +304,14 @@ export async function app(
         if (!feed) return new Response("Feed not found", { status: 404 });
 
         try {
-          const status = await fetchFeed(feed, feeds, store);
+          const status = await runFetch(feed);
           if (status === "failed") {
             return new Response("Failed to fetch feed", { status: 502 });
           }
           await store.saveFeeds(feeds);
           // fetchFeed replaces the feed entry, so look it up again.
           const updated = feeds.find((entry) => entry.id === id) ?? feed;
-          return new Response(await renderFeed(updated), {
+          return new Response(await renderCard(updated), {
             headers: htmlContentType,
           });
         } catch (error) {
@@ -184,7 +351,7 @@ export async function app(
           if (!feed) {
             return jsonResponse(400, { error: "subscription cancelled" });
           }
-          return jsonResponse(201, { feed, html: await renderFeed(feed) });
+          return jsonResponse(201, { feed, html: await renderCard(feed) });
         } catch (error) {
           if (error instanceof ConfirmationRequiredError) {
             return jsonResponse(200, {
@@ -252,7 +419,7 @@ export async function app(
           return jsonResponse(400, { error: "not a valid OPML file" });
         }
 
-        const html = (await Promise.all(result.added.map(renderFeed))).join(
+        const html = (await Promise.all(result.added.map(renderCard))).join(
           "\n",
         );
         return jsonResponse(200, {
@@ -285,6 +452,12 @@ export async function app(
         });
       }
 
+      if (url.pathname === "/stewpot-mark.svg") {
+        return new Response(mark, {
+          headers: svgContentType,
+        });
+      }
+
       if (url.pathname === "/styles.css") {
         return new Response(css, {
           headers: cssContentType,
@@ -297,20 +470,49 @@ export async function app(
         });
       }
 
-      if (url.pathname === "/") {
-        const pageFeeds = await Promise.all(
-          feeds.map(toPageFeed),
-        );
-        const result = await templates.run("reader.html.vto", {
-          title: `${denoConfig.name} - v${denoConfig.version}`,
-          name: denoConfig.name,
-          version: denoConfig.version,
-          feeds: pageFeeds,
+      if (url.pathname === "/theme.js") {
+        return new Response(themeJs, {
+          headers: jsContentType,
         });
-        const headers = new Headers(htmlContentType);
-        if (auth) headers.set("cache-control", "no-store");
+      }
+
+      const isRead = request.method === "GET" || request.method === "HEAD";
+
+      if (url.pathname === "/" && isRead) {
+        const data = await riverData(url);
+        return await page("reader.html.vto", {
+          ...data,
+          page: "river",
+          bodyClass: [
+            data.sources.length ? "with-pane" : "",
+            data.open ? "has-open" : "",
+          ].filter(Boolean).join(" "),
+        }, data.notFound ? 404 : 200);
+      }
+
+      if (url.pathname === "/pane" && isRead) {
+        const data = await riverData(url);
+        const result = await templates.run("partials/pane.html.vto", data);
         return new Response(result.content, {
-          headers,
+          status: data.open ? 200 : 404,
+          headers: htmlContentType,
+        });
+      }
+
+      if (url.pathname === "/sources" && isRead) {
+        const data = await snapshot();
+        return await page("sources.html.vto", {
+          ...common(data),
+          page: "sources",
+          failing: data.sources.filter((source) => source.state === "failed")
+            .length,
+        });
+      }
+
+      if (url.pathname === "/settings" && isRead) {
+        return await page("settings.html.vto", {
+          ...common(await snapshot()),
+          page: "settings",
         });
       }
 

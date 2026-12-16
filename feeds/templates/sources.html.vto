@@ -1,0 +1,22 @@
+{{ layout "layout.html.vto" }}
+<main id="main" class="sources" tabindex="-1">
+  <header class="top">
+    <h1>Sources</h1>
+    <span class="sub">{{ String(sources.length) }} {{ sources.length === 1 ? "feed" : "feeds" }} · {{ String(itemTotal) }} items{{ if failing }} · {{ String(failing) }} failing{{ /if }}</span>
+    <div class="act">
+      <button type="button" class="btn" name="import" data-action="import">import</button>
+      <a class="btn" href="/export.opml" download="subscriptions.opml">export</a>
+      <button type="button" class="btn primary" name="fetch-all">↻ fetch all</button>
+    </div>
+  </header>
+  <div class="progress" hidden><span class="label"></span><span class="track"><i></i></span><span class="now"></span></div>
+  <section class="grid" aria-label="Your sources">
+    {{ include "partials/source-cards.html.vto" }}
+    <div class="card new" id="add" data-drop>
+      <span class="plus" aria-hidden="true">+</span>
+      {{ include "partials/add-form.html.vto" { id: "-card" } }}
+      <p>or drop an .opml file here</p>
+    </div>
+  </section>
+</main>
+{{ /layout }}
