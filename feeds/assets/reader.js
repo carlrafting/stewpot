@@ -246,7 +246,8 @@ for (const button of $$("[data-copy]")) {
 // River: open items in the reading pane without reloading the page, on
 // screens wide enough to show the river and the pane side by side.
 const pane = $("#pane .pane-body");
-const wide = matchMedia("(min-width: 1181px)");
+// Keep in step with the wide-screen media queries in styles.css.
+const wide = matchMedia("(width > 73.75rem)");
 
 const selectItem = (key) => {
   for (const item of $$(".item")) {
@@ -374,15 +375,20 @@ document.addEventListener("keydown", (event) => {
 const grip = $("#pane .grip");
 if (grip) {
   const paneElement = $("#pane");
-  const minWidth = 360;
+  // Sizes follow the browser's font size, like the stylesheet's rem values.
+  const rem = (n) => n * parseFloat(getComputedStyle(html).fontSize);
+  const sidebar = $(".sidebar");
+  const minWidth = rem(22.5);
+  // The pane can grow until the river is down to its own minimum width.
   const maxWidth = () =>
     Math.max(
       minWidth,
-      innerWidth - (html.classList.contains("noside") ? 360 : 600),
+      innerWidth - (sidebar?.getBoundingClientRect().width ?? 0) - rem(22.5),
     );
   // Tells assistive tech the pane's width and the range it can take.
   const describeWidth = () => {
-    grip.setAttribute("aria-valuemax", String(maxWidth()));
+    grip.setAttribute("aria-valuemin", String(Math.round(minWidth)));
+    grip.setAttribute("aria-valuemax", String(Math.round(maxWidth())));
     const width = Math.round(paneElement.getBoundingClientRect().width);
     // A hidden pane has no width to report.
     if (width >= minWidth) grip.setAttribute("aria-valuenow", String(width));
@@ -390,7 +396,7 @@ if (grip) {
   const setWidth = (px) => {
     const width = Math.round(Math.max(minWidth, Math.min(px, maxWidth())));
     html.style.setProperty("--reader-width", `${width}px`);
-    grip.setAttribute("aria-valuemax", String(maxWidth()));
+    grip.setAttribute("aria-valuemax", String(Math.round(maxWidth())));
     grip.setAttribute("aria-valuenow", String(width));
     remember("reader-width", String(width));
   };
