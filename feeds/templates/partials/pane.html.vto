@@ -7,7 +7,7 @@
     {{ if open.view.url }}<a class="btn" href="{{ open.view.url }}" target="_blank" rel="noopener noreferrer" title="Open the original (o)">↗ open <kbd>o</kbd></a>{{ /if }}
   </span>
 </div>
-<iframe class="article" title="{{ open.view.title }}" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" srcdoc="{{ open.doc }}"></iframe>
+<iframe class="article" title="{{ open.view.title }}" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" src="{{ open.articleHref }}"></iframe>
 <nav class="pager" aria-label="Items">
   {{ if open.prev }}<a class="btn" href="{{ open.prev }}" rel="prev" title="Previous item (k)">← previous <kbd>k</kbd></a>{{ else }}<span></span>{{ /if }}
   {{ if open.next }}<a class="btn primary" href="{{ open.next }}" rel="next" title="Next item (j)">next → <kbd>j</kbd></a>{{ /if }}

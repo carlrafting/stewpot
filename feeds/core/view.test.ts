@@ -1,6 +1,5 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { assertEquals } from "@std/assert";
 import {
-  articleDocument,
   dayLabel,
   groupByDay,
   htmlToText,
@@ -111,27 +110,6 @@ Deno.test("toSourceView reports fetch state", () => {
   const never = toSourceView(feed, 1, [], undefined, now);
   assertEquals(never.state, "never");
   assertEquals(never.swatch, "yellow");
-});
-
-Deno.test("articleDocument escapes the title and sets a base URL", () => {
-  const entry = item({ title: "<i>x</i>" });
-  const doc = articleDocument(entry, toItemView(entry, feed, "ink", now));
-  assertStringIncludes(doc, "<h1>&lt;i&gt;x&lt;/i&gt;</h1>");
-  assertStringIncludes(
-    doc,
-    '<base href="https://kettle.dev/streaming" target="_blank">',
-  );
-  const local = articleDocument(
-    item({ url: "javascript:alert(1)" }),
-    toItemView(item(), feed, "ink", now),
-  );
-  assertStringIncludes(local, '<base target="_blank">');
-});
-
-Deno.test("articleDocument keeps the reader's address from linked sites", () => {
-  const entry = item();
-  const doc = articleDocument(entry, toItemView(entry, feed, "ink", now));
-  assertStringIncludes(doc, '<meta name="referrer" content="no-referrer">');
 });
 
 Deno.test("toItemView uses text worked out beforehand", () => {

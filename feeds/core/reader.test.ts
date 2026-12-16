@@ -606,10 +606,12 @@ Deno.test("reader opens an item in a sandboxed reading pane", async () => {
       html,
       'sandbox="allow-popups allow-popups-to-escape-sandbox"',
     );
-    // Feed HTML only appears escaped inside the iframe's srcdoc attribute.
+    assertStringIncludes(
+      html,
+      'src="/article?item=feed-1%2Fitem-1"',
+    );
     assertEquals(html.includes("<script>alert(1)</script>"), false);
     assertEquals(html.includes('onerror="alert(2)"'), false);
-    assertStringIncludes(html, "&lt;script&gt;alert(1)&lt;/script&gt;");
     assertStringIncludes(html, "1 of 2");
     assertStringIncludes(
       html,
@@ -625,9 +627,78 @@ Deno.test("reader opens an item in a sandboxed reading pane", async () => {
     assertStringIncludes(pane.html, "2 of 2");
     assertEquals(pane.html.includes("<html"), false);
 
+    const article = await get(
+      handler,
+      "/article?item=feed-1%2Fitem-1",
+    );
+    assertEquals(article.response.status, 200);
+    assertEquals(article.html.includes("<h1>"), true);
+    assertStringIncludes(article.html, "<script>alert(1)</script>");
+    assertStringIncludes(article.html, 'onerror="alert(2)"');
+    assertStringIncludes(
+      article.response.headers.get("content-security-policy") ?? "",
+      "script-src 'none'",
+    );
+    assertStringIncludes(
+      article.response.headers.get("content-security-policy") ?? "",
+      "style-src 'self'",
+    );
+    assertEquals(article.html.includes("<style"), false);
+
+    const articleCss = await get(handler, "/article.css");
+    assertEquals(articleCss.response.status, 200);
+    assertEquals(
+      articleCss.response.headers.get("content-type"),
+      "text/css; charset=utf-8",
+    );
+    assertStringIncludes(articleCss.html, ".body > :first-child");
+
     const missing = await get(handler, "/pane?item=feed-1%2Fnope");
     assertEquals(missing.response.status, 404);
+    const missingArticle = await get(handler, "/article?item=feed-1%2Fnope");
+    assertEquals(missingArticle.response.status, 404);
   });
+});
+
+Deno.test("reader escapes article metadata and rejects unsafe base URLs", async () => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const feed: FeedData = {
+      id: "feed-1",
+      url: "https://example.com/rss.xml",
+      format: "rss",
+    };
+    await Deno.mkdir(join(directory, "items"));
+    await Deno.writeTextFile(
+      join(directory, "items", `${feed.id}.json`),
+      JSON.stringify([{
+        id: "item-1",
+        feed: feed.id,
+        title: "<script>unsafe</script>",
+        url: "javascript:alert(1)",
+        content: "<p>Article body</p>",
+      }]),
+    );
+    const handler = await app(
+      [feed],
+      new FsStorage(join(directory, "feeds.json")),
+    );
+
+    const article = await get(handler, "/article?item=feed-1%2Fitem-1");
+    assertEquals(article.response.status, 200);
+    assertStringIncludes(
+      article.html,
+      "<h1>&lt;script&gt;unsafe&lt;/script&gt;</h1>",
+    );
+    assertStringIncludes(article.html, '<base target="_blank">');
+    assertStringIncludes(article.html, "<p>Article body</p>");
+    assertEquals(
+      article.response.headers.get("referrer-policy"),
+      "no-referrer",
+    );
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
 });
 
 Deno.test("reader shows an item's new text after it changes", async () => {

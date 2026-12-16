@@ -1,0 +1,132 @@
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#1d2127, #f2efe9);
+  --text: light-dark(#2a2f36, #d9d6d0);
+  --dim: light-dark(#62666d, #9a9ea5);
+  --rule: light-dark(#d9d4ca, #343a42);
+  --link: light-dark(#0b5f86, #7cc8ee);
+  --quote: #e0ba4b;
+  --serif: Charter, "Bitstream Charter", "Iowan Old Style", "Sitka Text",
+    Cambria, Georgia, serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+html {
+  background: transparent;
+}
+
+body {
+  margin: 0;
+  padding-block: 0.5rem 4rem;
+  padding-inline: 3rem;
+  color: var(--text);
+  font: 1.125rem / 1.62 var(--serif);
+  overflow-wrap: break-word;
+}
+
+article {
+  max-inline-size: 42.75rem;
+}
+
+h1 {
+  margin-block: 0 0.75rem;
+  margin-inline: 0;
+  color: var(--ink);
+  font: 700 2rem / 1.18 var(--serif);
+  letter-spacing: -0.01em;
+}
+
+.by {
+  margin-block: 0 1.625rem;
+  margin-inline: 0;
+  color: var(--dim);
+  font: 0.75rem var(--mono);
+}
+
+.body > :first-child {
+  margin-block-start: 0;
+}
+
+p,
+ul,
+ol,
+figure,
+pre,
+table {
+  margin-block: 0 1.125rem;
+  margin-inline: 0;
+}
+
+h2,
+h3,
+h4 {
+  margin-block: 1.75rem 0.75rem;
+  margin-inline: 0;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 2px;
+}
+
+img,
+video,
+iframe {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+blockquote {
+  margin-block: 0 1.125rem;
+  margin-inline: 0;
+  padding-block: 0.125rem;
+  padding-inline: 1.125rem 0;
+  border-inline-start: 0.1875rem solid var(--quote);
+  color: var(--ink);
+  font-style: italic;
+}
+
+pre,
+code {
+  font-family: var(--mono);
+  font-size: 0.9225rem;
+}
+
+pre {
+  overflow: auto;
+  padding-block: 0.75rem;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.1875rem;
+}
+
+hr {
+  margin-block: 1.75rem;
+  margin-inline: 0;
+  border: 0;
+  border-block-start: 1px solid var(--rule);
+}
+
+table {
+  border-collapse: collapse;
+}
+
+td,
+th {
+  padding-block: 0.25rem;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--rule);
+}
+
+@media (width <= 47.5rem) {
+  body {
+    padding-block: 0.25rem 3rem;
+    padding-inline: 1.25rem;
+  }
+
+  h1 {
+    font-size: 1.75rem;
+  }
+}

@@ -12,7 +12,6 @@ import {
 } from "./main.ts";
 import { feedsToOpml, importOpml } from "./opml.ts";
 import {
-  articleDocument,
   type FetchState,
   groupByDay,
   itemKey,
@@ -65,6 +64,17 @@ const svgContentType = {
 const cssContentType = {
   "content-type": "text/css; charset=utf-8",
 };
+const articleContentSecurityPolicy = [
+  "default-src 'none'",
+  "script-src 'none'",
+  "style-src 'self'",
+  "img-src * data:",
+  "media-src *",
+  "font-src *",
+  "base-uri 'self' https: http:",
+  "form-action 'none'",
+  "object-src 'none'",
+].join("; ");
 const jsContentType = {
   "content-type": "text/javascript; charset=utf-8",
 };
@@ -112,6 +122,7 @@ export async function app(
   info: ReaderInfo = {},
 ): Promise<Deno.ServeDefaultExport> {
   const css = await fetchFile("../assets/styles.css");
+  const articleCss = await fetchFile("../assets/article.css");
   const js = await fetchFile("../assets/reader.js");
   const themeJs = await fetchFile("../assets/theme.js");
   const icon = await fetchFile("../assets/rss-icon.svg");
@@ -245,7 +256,8 @@ export async function app(
       const index = shown.findIndex((view) => view.key === key);
       open = {
         view: entry.view,
-        doc: articleDocument(entry.item, entry.view),
+        item: entry.item,
+        articleHref: `/article?item=${encodeURIComponent(entry.view.key)}`,
         position: index >= 0 ? `${index + 1} of ${shown.length}` : undefined,
         prev: index > 0 ? query(shown[index - 1].key) : undefined,
         next: index >= 0 && index < shown.length - 1
@@ -496,6 +508,12 @@ export async function app(
         });
       }
 
+      if (url.pathname === "/article.css") {
+        return new Response(articleCss, {
+          headers: cssContentType,
+        });
+      }
+
       if (url.pathname === "/reader.js") {
         return new Response(js, {
           headers: jsContentType,
@@ -509,6 +527,38 @@ export async function app(
       }
 
       const isRead = request.method === "GET" || request.method === "HEAD";
+
+      if (url.pathname === "/article" && isRead) {
+        const data = await riverData(url);
+        if (!data.open) return new Response("Not Found", { status: 404 });
+
+        const { item, view } = data.open;
+        const meta = [
+          view.longDate,
+          view.minutes ? `${view.minutes} min read` : "",
+        ].filter(Boolean).join(" · ");
+        const base = item.url && /^https?:/i.test(item.url)
+          ? item.url
+          : undefined;
+        const result = await templates.run("article.html.vto", {
+          base,
+          title: view.title,
+          meta,
+        });
+        const marker = "<!-- stewpot-article-content -->";
+        if (!result.content.includes(marker)) {
+          throw new Error("article template is missing its content marker");
+        }
+        const html = result.content.replace(
+          marker,
+          item.content ?? item.summary ?? "",
+        );
+        const headers = new Headers(htmlContentType);
+        headers.set("content-security-policy", articleContentSecurityPolicy);
+        headers.set("referrer-policy", "no-referrer");
+        if (auth) headers.set("cache-control", "no-store");
+        return new Response(html, { headers });
+      }
 
       if (url.pathname === "/" && isRead) {
         const data = await riverData(url);
