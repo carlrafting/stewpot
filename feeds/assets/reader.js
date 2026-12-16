@@ -374,33 +374,47 @@ document.addEventListener("keydown", (event) => {
 const grip = $("#pane .grip");
 if (grip) {
   const paneElement = $("#pane");
-  const setWidth = (px) => {
-    const width = Math.round(
-      Math.max(
-        360,
-        Math.min(
-          px,
-          innerWidth - (html.classList.contains("noside") ? 360 : 600),
-        ),
-      ),
+  const minWidth = 360;
+  const maxWidth = () =>
+    Math.max(
+      minWidth,
+      innerWidth - (html.classList.contains("noside") ? 360 : 600),
     );
+  // Tells assistive tech the pane's width and the range it can take.
+  const describeWidth = () => {
+    grip.setAttribute("aria-valuemax", String(maxWidth()));
+    const width = Math.round(paneElement.getBoundingClientRect().width);
+    // A hidden pane has no width to report.
+    if (width >= minWidth) grip.setAttribute("aria-valuenow", String(width));
+  };
+  const setWidth = (px) => {
+    const width = Math.round(Math.max(minWidth, Math.min(px, maxWidth())));
     html.style.setProperty("--reader-width", `${width}px`);
+    grip.setAttribute("aria-valuemax", String(maxWidth()));
     grip.setAttribute("aria-valuenow", String(width));
     remember("reader-width", String(width));
   };
+  describeWidth();
+  addEventListener("resize", describeWidth);
   grip.addEventListener("pointerdown", (event) => {
     grip.setPointerCapture(event.pointerId);
     grip.classList.add("on");
     html.classList.add("resizing");
     const move = (moveEvent) => setWidth(innerWidth - moveEvent.clientX);
-    const up = () => {
+    // A drag can also end by being cancelled (touch, a system gesture) or by
+    // losing the pointer capture; any of these ends the resize.
+    const end = () => {
       grip.classList.remove("on");
       html.classList.remove("resizing");
       grip.removeEventListener("pointermove", move);
-      grip.removeEventListener("pointerup", up);
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        grip.removeEventListener(type, end);
+      }
     };
     grip.addEventListener("pointermove", move);
-    grip.addEventListener("pointerup", up);
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      grip.addEventListener(type, end);
+    }
   });
   grip.addEventListener("keydown", (event) => {
     const current = paneElement.getBoundingClientRect().width;
@@ -412,5 +426,6 @@ if (grip) {
   grip.addEventListener("dblclick", () => {
     html.style.removeProperty("--reader-width");
     remember("reader-width", "");
+    describeWidth();
   });
 }

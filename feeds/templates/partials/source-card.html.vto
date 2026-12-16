@@ -1,6 +1,6 @@
 <article class="card state-{{ source.state }}" data-feed-id="{{ source.id }}" aria-labelledby="card-{{ source.id }}">
   <div class="hd"><i class="sw sw-{{ source.swatch }}"></i>{{ source.format }} · {{ String(source.itemCount) }} {{ source.itemCount === 1 ? "item" : "items" }}<span class="st"><i class="dot"></i>{{ source.stateLabel }}</span></div>
-  <h3 id="card-{{ source.id }}"><a href="/?source={{ source.id }}">{{ source.hostname }}</a></h3>
+  <h3 id="card-{{ source.id }}"><a href="/?source={{ encodeURIComponent(source.id) }}">{{ source.hostname }}</a></h3>
   {{ if source.state === "failed" }}
   <p class="err">Last fetch failed {{ source.failedAt }}{{ if source.fetched }}<br>last good fetch {{ source.fetched }}{{ /if }}</p>
   {{ else }}
@@ -8,13 +8,13 @@
   {{ if source.latest.length }}
   <ul>
     {{ for item of source.latest }}
-    <li><a href="/?source={{ source.id }}&amp;item={{ encodeURIComponent(item.key) }}">{{ item.title }}</a><time>{{ item.shortDate }}</time></li>
+    <li><a href="/?source={{ encodeURIComponent(source.id) }}&amp;item={{ encodeURIComponent(item.key) }}">{{ item.title }}</a><time>{{ item.shortDate }}</time></li>
     {{ /for }}
   </ul>
   {{ /if }}
   {{ /if }}
   <div class="ft">
-    <a href="/?source={{ source.id }}">read {{ String(source.itemCount) }} →</a>
+    <a href="/?source={{ encodeURIComponent(source.id) }}">read {{ String(source.itemCount) }} →</a>
     <button type="button" class="link" data-fetch="{{ source.id }}">{{ source.state === "failed" ? "retry" : "fetch" }}</button>
   </div>
 </article>

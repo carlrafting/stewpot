@@ -56,7 +56,7 @@
 </main>
 {{ if sources.length }}
 <article class="pane" id="pane" aria-label="Reading pane">
-  <div class="grip" role="separator" aria-orientation="vertical" aria-label="Resize reading pane" tabindex="0" title="Drag to resize, or use ← → when focused"></div>
+  <div class="grip" role="separator" aria-orientation="vertical" aria-label="Resize reading pane" aria-valuemin="360" tabindex="0" title="Drag to resize, or use ← → when focused"></div>
   <div class="pane-body">
     {{ include "partials/pane.html.vto" }}
   </div>

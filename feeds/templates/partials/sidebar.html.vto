@@ -11,7 +11,7 @@
     <p class="none">No sources yet.</p>
     {{ /if }}
     {{ for source of sources }}
-    <a href="/?source={{ source.id }}" data-source="{{ source.id }}"{{ if current && current.id === source.id }} aria-current="page"{{ /if }}{{ if source.state === "failed" }} class="failed"{{ /if }}><i class="sw sw-{{ source.swatch }}"></i><span class="name">{{ source.hostname }}</span><span class="c">{{ if source.state === "failed" }}failed{{ else }}{{ String(source.itemCount) }}{{ /if }}</span></a>
+    <a href="/?source={{ encodeURIComponent(source.id) }}" data-source="{{ source.id }}"{{ if current && current.id === source.id }} aria-current="page"{{ /if }}{{ if source.state === "failed" }} class="failed"{{ /if }}><i class="sw sw-{{ source.swatch }}"></i><span class="name">{{ source.hostname }}</span><span class="c">{{ if source.state === "failed" }}failed{{ else }}{{ String(source.itemCount) }}{{ /if }}</span></a>
     {{ /for }}
   </nav>
   <nav class="nav" aria-labelledby="nav-manage">

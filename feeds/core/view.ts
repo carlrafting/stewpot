@@ -18,7 +18,7 @@ export const swatches = [
 
 /** Outcome of the last fetch of a feed while this reader has been running. */
 export interface FetchState {
-  status: "updated" | "not-modified" | "failed" | "fetching";
+  status: "updated" | "not-modified" | "failed";
   at: Date;
 }
 
@@ -206,16 +206,37 @@ export function parseItemKey(
   return { feed: key.slice(0, slash), id: key.slice(slash + 1) };
 }
 
-/** Builds the view of an item. */
+/** Plain text of an item, for its summary and reading time. */
+export interface ItemText {
+  /** text of the summary, or of the content when there is no summary */
+  text: string;
+  /** words in the content, or in the summary when there is no content */
+  words: number;
+}
+
+/** Works out an item's plain text; the slow part of building its view. */
+export function itemText(
+  item: Pick<FeedItem, "summary" | "content">,
+): ItemText {
+  return {
+    text: htmlToText(item.summary ?? item.content),
+    words: htmlToText(item.content ?? item.summary).split(" ").length,
+  };
+}
+
+/**
+ * Builds the view of an item.
+ *
+ * @param text - the item's text from {@linkcode itemText}, when already known
+ */
 export function toItemView(
   item: FeedItem,
   feed: FeedData,
   swatch: string,
   now = new Date(),
+  { text, words }: ItemText = itemText(item),
 ): ItemView {
   const date = parseDate(item.published ?? item.updated);
-  const text = htmlToText(item.summary ?? item.content);
-  const words = htmlToText(item.content ?? item.summary).split(" ").length;
   return {
     key: itemKey(item),
     feedId: feed.id,
@@ -342,6 +363,7 @@ export function articleDocument(
   const meta = [view.longDate, view.minutes ? `${view.minutes} min read` : ""]
     .filter(Boolean).join(" · ");
   return `<!doctype html><html><head><meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <meta http-equiv="content-security-policy" content="default-src 'none'; img-src * data:; media-src *; style-src 'unsafe-inline'; font-src *">
 <base${base} target="_blank">
 <style>${articleStyles}</style></head>

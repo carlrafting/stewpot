@@ -1,6 +1,6 @@
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path/join";
-import { stub } from "@std/testing/mock";
+import { spy, stub } from "@std/testing/mock";
 import { FsStorage } from "./storage.ts";
 import type { FeedData } from "./main.ts";
 import app from "./reader.ts";
@@ -469,11 +469,15 @@ Deno.test("reader import route adds and persists new feeds", async () => {
     const store = new FsStorage(join(directory, "feeds.json"));
     const feeds: FeedData[] = [];
     const handler = await app(feeds, store);
+    const loads = spy(store, "loadItems");
 
     const response = await postImport(handler, opmlFixture);
     assertEquals(response.status, 200);
     const data = await response.json();
     assertEquals(data.added, 2);
+    // The new cards come from one snapshot: each feed's items load once.
+    assertEquals(loads.calls.length, 2);
+    loads.restore();
     assertEquals(data.skipped, []);
     assertEquals(feeds.length, 2);
     assertEquals((await store.loadFeeds()).length, 2);
@@ -624,6 +628,41 @@ Deno.test("reader opens an item in a sandboxed reading pane", async () => {
     const missing = await get(handler, "/pane?item=feed-1%2Fnope");
     assertEquals(missing.response.status, 404);
   });
+});
+
+Deno.test("reader shows an item's new text after it changes", async () => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const feed: FeedData = {
+      id: "feed-1",
+      url: "https://example.com/rss.xml",
+      format: "rss",
+    };
+    const write = (summary: string) =>
+      Deno.writeTextFile(
+        join(directory, "items", "feed-1.json"),
+        JSON.stringify([{
+          id: "item-1",
+          feed: "feed-1",
+          title: "Kept title",
+          published: "2026-12-15T20:00:00Z",
+          summary,
+        }]),
+      );
+    await Deno.mkdir(join(directory, "items"));
+    await write("<p>First version</p>");
+    const store = new FsStorage(join(directory, "feeds.json"));
+    const handler = await app([feed], store);
+
+    assertStringIncludes((await get(handler, "/")).html, "First version");
+    // Written by another process, such as `feeds fetch`.
+    await write("<p>Second version</p>");
+    const { html } = await get(handler, "/");
+    assertStringIncludes(html, "Second version");
+    assertEquals(html.includes("First version"), false);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
 });
 
 Deno.test("reader filters the river by source", async () => {

@@ -127,3 +127,20 @@ Deno.test("articleDocument escapes the title and sets a base URL", () => {
   );
   assertStringIncludes(local, '<base target="_blank">');
 });
+
+Deno.test("articleDocument keeps the reader's address from linked sites", () => {
+  const entry = item();
+  const doc = articleDocument(entry, toItemView(entry, feed, "ink", now));
+  assertStringIncludes(doc, '<meta name="referrer" content="no-referrer">');
+});
+
+Deno.test("toItemView uses text worked out beforehand", () => {
+  const entry = item({ title: "", summary: "<p>ignored</p>" });
+  const view = toItemView(entry, feed, "ink", now, {
+    text: "given text",
+    words: 460,
+  });
+  assertEquals(view.title, "given text");
+  assertEquals(view.summary, "given text");
+  assertEquals(view.minutes, 2);
+});

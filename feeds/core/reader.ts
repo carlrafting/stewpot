@@ -16,6 +16,8 @@ import {
   type FetchState,
   groupByDay,
   itemKey,
+  type ItemText,
+  itemText,
   type ItemView,
   parseDate,
   parseItemKey,
@@ -142,7 +144,20 @@ export async function app(
     views: ItemView[];
   }
 
+  // Plain text of each item, kept between requests: turning feed HTML into
+  // text is the slow part of a snapshot. Items are still loaded on every
+  // request, since another process (`feeds fetch`) can write them. Each
+  // snapshot keeps only the items it saw, so removed items drop out.
+  interface CachedText {
+    summary?: string | null;
+    content?: string | null;
+    text: ItemText;
+  }
+  let texts = new Map<string, CachedText>();
+
   const snapshot = async (now = new Date()): Promise<Snapshot> => {
+    const previous = texts;
+    const seen = new Map<string, CachedText>();
     const items: Snapshot["items"] = new Map();
     const sources: SourceView[] = [];
     const views: ItemView[] = [];
@@ -150,10 +165,23 @@ export async function app(
       const swatch = swatches[index % swatches.length];
       const feedViews: ItemView[] = [];
       for (const item of await store.loadItems(feed.id)) {
-        const view = toItemView(item, feed, swatch, now);
         // Items keep the feed they were loaded for, even if stored without it.
-        view.key = itemKey({ feed: feed.id, id: item.id });
-        items.set(view.key, { item, feed, view });
+        const key = itemKey({ feed: feed.id, id: item.id });
+        let cached = previous.get(key);
+        if (
+          !cached || cached.summary !== item.summary ||
+          cached.content !== item.content
+        ) {
+          cached = {
+            summary: item.summary,
+            content: item.content,
+            text: itemText(item),
+          };
+        }
+        seen.set(key, cached);
+        const view = toItemView(item, feed, swatch, now, cached.text);
+        view.key = key;
+        items.set(key, { item, feed, view });
         feedViews.push(view);
       }
       views.push(...feedViews);
@@ -161,6 +189,7 @@ export async function app(
         toSourceView(feed, index, feedViews, fetchStates.get(feed.id), now),
       );
     }
+    texts = seen;
     return { sources, items, views };
   };
 
@@ -178,17 +207,14 @@ export async function app(
     };
   };
 
-  const renderCard = async (feed: FeedData) => {
-    const data = await snapshot();
-    const source = data.sources.find((entry) => entry.id === feed.id);
-    return (await templates.run("partials/source-card.html.vto", { source }))
-      .content;
-  };
-
-  const renderCards = async () =>
-    (await templates.run("partials/source-cards.html.vto", {
-      sources: (await snapshot()).sources,
+  /** Source cards for the given feeds, or for all of them, in feed order. */
+  const renderCards = async (only?: FeedData[]) => {
+    const { sources } = await snapshot();
+    const ids = only && new Set(only.map((feed) => feed.id));
+    return (await templates.run("partials/source-cards.html.vto", {
+      sources: ids ? sources.filter((source) => ids.has(source.id)) : sources,
     })).content;
+  };
 
   /** Data for the river page and its reading pane. */
   const riverData = async (url: URL) => {
@@ -318,7 +344,7 @@ export async function app(
           await store.saveFeeds(feeds);
           // fetchFeed replaces the feed entry, so look it up again.
           const updated = feeds.find((entry) => entry.id === id) ?? feed;
-          return new Response(await renderCard(updated), {
+          return new Response(await renderCards([updated]), {
             headers: htmlContentType,
           });
         } catch (error) {
@@ -358,7 +384,7 @@ export async function app(
           if (!feed) {
             return jsonResponse(400, { error: "subscription cancelled" });
           }
-          return jsonResponse(201, { feed, html: await renderCard(feed) });
+          return jsonResponse(201, { feed, html: await renderCards([feed]) });
         } catch (error) {
           if (error instanceof ConfirmationRequiredError) {
             return jsonResponse(200, {
@@ -426,9 +452,8 @@ export async function app(
           return jsonResponse(400, { error: "not a valid OPML file" });
         }
 
-        const html = (await Promise.all(result.added.map(renderCard))).join(
-          "\n",
-        );
+        // One snapshot for all the new cards: an import can add hundreds.
+        const html = result.added.length ? await renderCards(result.added) : "";
         return jsonResponse(200, {
           added: result.added.length,
           skipped: result.skipped,
