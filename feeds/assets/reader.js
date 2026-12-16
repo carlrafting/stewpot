@@ -267,6 +267,8 @@ const openItem = async (href, { push = true } = {}) => {
     selectItem(url.searchParams.get("item"));
     if (push) history.pushState(null, "", url);
     document.body.classList.toggle("has-open", url.searchParams.has("item"));
+    // Opening an item brings a hidden reading pane back.
+    if (url.searchParams.has("item")) showReader();
   } catch {
     location.assign(url);
   }
@@ -340,6 +342,12 @@ const remember = (key, value) => {
     // ignore
   }
 };
+function showReader() {
+  if (!html.classList.contains("noreader")) return;
+  html.classList.remove("noreader");
+  remember("noreader", "0");
+}
+
 const toggle = (name) => {
   const hidden = html.classList.toggle(name === "side" ? "noside" : "noreader");
   remember(name === "side" ? "noside" : "noreader", hidden ? "1" : "0");
