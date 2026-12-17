@@ -2,8 +2,18 @@
   <div class="meta">
     <a href="/">{{ name }}</a>
     <span class="version">{{ version }}</span>
-    <a href="https://jsr.io/{{ name }}">JSR Package</a>
-    <a href="https://github.com/carlrafting/stewpot">Github Repository</a>
+    <a href="https://jsr.io/{{ name }}">{{ translations.jsr_package }}</a>
+    <a href="https://github.com/carlrafting/stewpot">
+      {{ translations.github_repository }}
+    </a>
+    <form method="post" action="/locale">
+      <label for="reader-locale">{{ translations.language }}</label>
+      <select id="reader-locale" name="locale">
+        <option value="en" {{ if isEnglish }}selected{{ /if }}>English</option>
+        <option value="sv" {{ if isSwedish }}selected{{ /if }}>Svenska</option>
+      </select>
+      <button type="submit">{{ translations.save_language }}</button>
+    </form>
     <toggle-theme></toggle-theme>
   </div>
 </footer>

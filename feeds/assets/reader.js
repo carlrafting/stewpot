@@ -29,6 +29,18 @@ const findFeed = (root, id) =>
   [...root.querySelectorAll("details[data-feed-id]")]
     .find((el) => el.dataset.feedId === id);
 
+const locale = document.documentElement.lang;
+const messagesResponse = await fetch(`/locales/${locale}.json`);
+if (!messagesResponse.ok) {
+  throw new Error(`Unable to load ${locale} translations`);
+}
+const messages = await messagesResponse.json();
+const t = (key, values = {}) =>
+  (messages[key] || key).replace(
+    /\{(\w+)\}/g,
+    (_, name) => String(values[name] ?? ""),
+  );
+
 // Keep a feed expanded or collapsed, as the user left it.
 const keepOpenState = (current, updated) => {
   if (current.open) updated.setAttribute("open", "");
@@ -99,7 +111,7 @@ class ToggleTheme extends mixin(HTMLElement) {
 
   updateButton() {
     const button = this.querySelector("button");
-    button.textContent = this.value;
+    button.textContent = t(this.value);
   }
 
   submitHandler(event) {
@@ -120,7 +132,7 @@ class FetchItems extends mixin(HTMLElement) {
   replaceWithUpdatedFeed(html) {
     const updated = parseHTML(html).querySelector("details[data-feed-id]");
     const current = this.closest("details");
-    if (!updated || !current) throw new Error("unexpected response");
+    if (!updated || !current) throw new Error(t("unexpected_response"));
     keepOpenState(current, updated);
     current.replaceWith(updated);
   }
@@ -137,7 +149,7 @@ class FetchItems extends mixin(HTMLElement) {
 
     const label = button.textContent;
     button.disabled = true;
-    button.textContent = "Fetching…";
+    button.textContent = t("fetching");
     button.removeAttribute("title");
 
     try {
@@ -150,9 +162,9 @@ class FetchItems extends mixin(HTMLElement) {
       this.replaceWithUpdatedFeed(await response.text());
     } catch (error) {
       button.textContent = label;
-      button.title = `Unable to fetch feed: ${
-        error instanceof Error ? error.message : String(error)
-      }`;
+      button.title = t("unable_fetch_feed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
       button.disabled = false;
     }
   }
@@ -212,16 +224,16 @@ const postSubscribe = async (body) => {
 };
 
 subscribeButton?.addEventListener("click", async () => {
-  const input = prompt("Feed URL to subscribe to:");
+  const input = prompt(t("prompt_feed_url"));
   if (!input || !input.trim()) return;
 
   subscribeButton.disabled = true;
-  const status = claimStatus("Subscribing…");
+  const status = claimStatus(t("subscribing"));
 
   try {
     let result = await postSubscribe({ url: input.trim() });
     if (result.confirmationRequired) {
-      if (!confirm(`Subscribe to discovered feed at "${result.url}"?`)) {
+      if (!confirm(t("confirm_discovered", { url: result.url }))) {
         setStatus(status, "");
         return;
       }
@@ -233,7 +245,7 @@ subscribeButton?.addEventListener("click", async () => {
     feedList.append(parseHTML(result.html));
     setStatus(status, "");
   } catch (error) {
-    setStatus(status, `Unable to subscribe: ${errorMessage(error)}`);
+    setStatus(status, t("unable_subscribe", { error: errorMessage(error) }));
   } finally {
     subscribeButton.disabled = false;
   }
@@ -245,7 +257,7 @@ fetchAllButton?.addEventListener("click", async () => {
   if (!(fetchAllButton instanceof HTMLButtonElement)) return;
 
   fetchAllButton.disabled = true;
-  const status = claimStatus("Fetching feeds…");
+  const status = claimStatus(t("fetching_feeds"));
 
   try {
     const response = await fetch("/fetch-all", { method: "POST" });
@@ -255,7 +267,7 @@ fetchAllButton?.addEventListener("click", async () => {
     replaceFeedList(await response.text());
     setStatus(status, "");
   } catch (error) {
-    setStatus(status, `Unable to fetch feeds: ${errorMessage(error)}`);
+    setStatus(status, t("unable_fetch_feeds", { error: errorMessage(error) }));
   } finally {
     fetchAllButton.disabled = false;
   }
@@ -265,12 +277,18 @@ const importButton = document.querySelector('[name="import"]');
 const importInput = document.querySelector('[name="import-file"]');
 
 const describeImport = ({ added, skipped }) => {
-  if (added === 0 && skipped.length === 0) return "No feeds found in file";
-  if (added === 0) return `No new feeds, skipped ${skipped.length}`;
-  const feeds = added === 1 ? "feed" : "feeds";
+  if (added === 0 && skipped.length === 0) return t("no_feeds_found");
+  if (added === 0) {
+    return t("no_new_feeds_skipped", { count: skipped.length });
+  }
+  const feeds = t(added === 1 ? "feed" : "feeds");
   return skipped.length > 0
-    ? `Imported ${added} ${feeds}, skipped ${skipped.length}`
-    : `Imported ${added} ${feeds}`;
+    ? t("imported_with_skipped", {
+      count: added,
+      feeds,
+      skipped: skipped.length,
+    })
+    : t("imported", { count: added, feeds });
 };
 
 importButton?.addEventListener("click", () => importInput?.click());
@@ -280,7 +298,7 @@ importInput?.addEventListener("change", async () => {
   if (!file) return;
 
   importButton.disabled = true;
-  const status = claimStatus("Importing…");
+  const status = claimStatus(t("importing"));
 
   try {
     const response = await fetch("/import", {
@@ -295,7 +313,7 @@ importInput?.addEventListener("change", async () => {
     if (data.html) feedList.append(parseHTML(data.html));
     setStatus(status, describeImport(data));
   } catch (error) {
-    setStatus(status, `Unable to import: ${errorMessage(error)}`);
+    setStatus(status, t("unable_import", { error: errorMessage(error) }));
   } finally {
     importButton.disabled = false;
     // Allow picking the same file again.

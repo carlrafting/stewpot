@@ -10,6 +10,12 @@ import {
   subscribeToFeed,
   SubscriptionError,
 } from "./main.ts";
+import {
+  getTranslations,
+  localeCookie,
+  type ReaderLocale,
+  resolveReaderLocale,
+} from "./i18n.ts";
 import { feedsToOpml, importOpml } from "./opml.ts";
 
 export interface ReaderAuth {
@@ -28,6 +34,9 @@ const cssContentType = {
 };
 const jsContentType = {
   "content-type": "text/javascript; charset=utf-8",
+};
+const jsonContentType = {
+  "content-type": "application/json; charset=utf-8",
 };
 
 const opmlContentTypes = ["application/xml", "text/xml", "text/x-opml"];
@@ -58,6 +67,10 @@ export async function app(
   const css = await fetchFile("../assets/styles.css");
   const js = await fetchFile("../assets/reader.js");
   const icon = await fetchFile("../assets/rss-icon.svg");
+  const localeFiles = {
+    en: await fetchFile("../assets/locales/en.json"),
+    sv: await fetchFile("../assets/locales/sv.json"),
+  };
   const templates = vento({
     includes: new UrlLoader(new URL("../templates/", import.meta.url)),
     autoescape: true,
@@ -70,15 +83,23 @@ export async function app(
     expectedCredentials = btoa(binary);
   }
 
-  const toPageFeed = async (feed: FeedData) => ({
-    ...feed,
-    hostname: new URL(feed.url).hostname,
-    items: await store.loadItems(feed.id),
-  });
+  const toPageFeed = async (feed: FeedData, locale: ReaderLocale) => {
+    const items = await store.loadItems(feed.id);
+    const translations = getTranslations(locale);
+    return {
+      ...feed,
+      hostname: new URL(feed.url).hostname,
+      items,
+      itemCountLabel: `${items.length} ${
+        items.length === 1 ? translations.item : translations.items
+      }`,
+    };
+  };
 
-  const renderFeed = async (feed: FeedData) =>
+  const renderFeed = async (feed: FeedData, locale: ReaderLocale) =>
     (await templates.run("partials/feed.html.vto", {
-      feed: await toPageFeed(feed),
+      feed: await toPageFeed(feed, locale),
+      translations: getTranslations(locale),
     })).content;
 
   return {
@@ -108,8 +129,12 @@ export async function app(
         try {
           await fetchAllFeeds(feeds, store);
           await store.saveFeeds(feeds);
+          const locale = resolveReaderLocale(request);
           const fragment = await templates.run("partials/feeds.html.vto", {
-            feeds: await Promise.all(feeds.map(toPageFeed)),
+            feeds: await Promise.all(
+              feeds.map((feed) => toPageFeed(feed, locale)),
+            ),
+            translations: getTranslations(locale),
           });
           return new Response(fragment.content, { headers: htmlContentType });
         } catch (error) {
@@ -144,9 +169,12 @@ export async function app(
           await store.saveFeeds(feeds);
           // fetchFeed replaces the feed entry, so look it up again.
           const updated = feeds.find((entry) => entry.id === id) ?? feed;
-          return new Response(await renderFeed(updated), {
-            headers: htmlContentType,
-          });
+          return new Response(
+            await renderFeed(updated, resolveReaderLocale(request)),
+            {
+              headers: htmlContentType,
+            },
+          );
         } catch (error) {
           console.error(`failed to fetch feed ${id}`, error);
           return new Response("Failed to fetch feed", { status: 500 });
@@ -184,7 +212,10 @@ export async function app(
           if (!feed) {
             return jsonResponse(400, { error: "subscription cancelled" });
           }
-          return jsonResponse(201, { feed, html: await renderFeed(feed) });
+          return jsonResponse(201, {
+            feed,
+            html: await renderFeed(feed, resolveReaderLocale(request)),
+          });
         } catch (error) {
           if (error instanceof ConfirmationRequiredError) {
             return jsonResponse(200, {
@@ -215,6 +246,31 @@ export async function app(
             "cache-control": "no-store",
           },
         });
+      }
+
+      if (url.pathname === "/locale") {
+        if (request.method !== "POST") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { allow: "POST" },
+          });
+        }
+
+        let form: FormData;
+        try {
+          form = await request.formData();
+        } catch {
+          return new Response("Invalid form data", { status: 400 });
+        }
+        const locale = form.get("locale");
+        if (locale !== "en" && locale !== "sv") {
+          return new Response("Unsupported locale", { status: 400 });
+        }
+        const headers = new Headers({
+          location: "/",
+          "set-cookie": localeCookie(locale, url.protocol === "https:"),
+        });
+        return new Response(null, { status: 303, headers });
       }
 
       if (url.pathname === "/import") {
@@ -252,7 +308,10 @@ export async function app(
           return jsonResponse(400, { error: "not a valid OPML file" });
         }
 
-        const html = (await Promise.all(result.added.map(renderFeed))).join(
+        const locale = resolveReaderLocale(request);
+        const html = (await Promise.all(
+          result.added.map((feed) => renderFeed(feed, locale)),
+        )).join(
           "\n",
         );
         return jsonResponse(200, {
@@ -297,17 +356,32 @@ export async function app(
         });
       }
 
+      if (url.pathname === "/locales/en.json") {
+        return new Response(localeFiles.en, { headers: jsonContentType });
+      }
+
+      if (url.pathname === "/locales/sv.json") {
+        return new Response(localeFiles.sv, { headers: jsonContentType });
+      }
+
       if (url.pathname === "/") {
+        const locale = resolveReaderLocale(request);
+        const translations = getTranslations(locale);
         const pageFeeds = await Promise.all(
-          feeds.map(toPageFeed),
+          feeds.map((feed) => toPageFeed(feed, locale)),
         );
         const result = await templates.run("reader.html.vto", {
           title: `${denoConfig.name} - v${denoConfig.version}`,
           name: denoConfig.name,
           version: denoConfig.version,
           feeds: pageFeeds,
+          locale,
+          translations,
+          isEnglish: locale === "en",
+          isSwedish: locale === "sv",
         });
         const headers = new Headers(htmlContentType);
+        headers.set("vary", "Accept-Language, Cookie");
         if (auth) headers.set("cache-control", "no-store");
         return new Response(result.content, {
           headers,

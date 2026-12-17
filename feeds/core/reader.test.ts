@@ -92,6 +92,77 @@ Deno.test("reader renders feeds and escapes feed content", async () => {
   }
 });
 
+Deno.test("reader localizes from Accept-Language and persists language selection", async () => {
+  const handler = await app([], new FsStorage("unused"));
+  const swedish = await handler.fetch(
+    new Request("http://localhost/", {
+      headers: { "accept-language": "sv-SE, en;q=0.8" },
+    }),
+    handlerInfo,
+  );
+  const swedishHtml = await swedish.text();
+  assertStringIncludes(swedishHtml, '<html lang="sv"');
+  assertStringIncludes(swedishHtml, '<h1 class="tac">Flödeskällor</h1>');
+  assertStringIncludes(swedishHtml, "Prenumerera");
+  assertStringIncludes(swedishHtml, '<option value="sv" selected>');
+  assertEquals(swedishHtml.includes("data-messages="), false);
+  assertStringIncludes(swedish.headers.get("vary") ?? "", "Cookie");
+
+  const messages = await handler.fetch(
+    new Request("http://localhost/locales/sv.json"),
+    handlerInfo,
+  );
+  assertEquals(messages.status, 200);
+  assertEquals(
+    messages.headers.get("content-type"),
+    "application/json; charset=utf-8",
+  );
+  assertEquals((await messages.json()).feed_sources, "Flödeskällor");
+
+  const selectLocale = await handler.fetch(
+    new Request("https://localhost/locale", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "locale=sv",
+    }),
+    handlerInfo,
+  );
+  assertEquals(selectLocale.status, 303);
+  assertEquals(selectLocale.headers.get("location"), "/");
+  assertStringIncludes(
+    selectLocale.headers.get("set-cookie") ?? "",
+    "feeds-locale=sv",
+  );
+  assertStringIncludes(
+    selectLocale.headers.get("set-cookie") ?? "",
+    "Secure",
+  );
+
+  const persisted = await handler.fetch(
+    new Request("http://localhost/", {
+      headers: {
+        cookie: "feeds-locale=sv",
+        "accept-language": "en",
+      },
+    }),
+    handlerInfo,
+  );
+  assertStringIncludes(await persisted.text(), '<html lang="sv"');
+});
+
+Deno.test("reader rejects unsupported language selections", async () => {
+  const handler = await app([], new FsStorage("unused"));
+  const response = await handler.fetch(
+    new Request("http://localhost/locale", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "locale=fr",
+    }),
+    handlerInfo,
+  );
+  assertEquals(response.status, 400);
+});
+
 Deno.test("reader requires HTTP Basic authentication when configured", async () => {
   const handler = await app([], new FsStorage("unused"), {
     username: "reader",
@@ -261,17 +332,20 @@ Deno.test("reader fetch route fetches a single feed", async () => {
       });
     });
 
-    const post = (path: string) =>
+    const post = (path: string, headers?: HeadersInit) =>
       handler.fetch(
-        new Request(`http://localhost${path}`, { method: "POST" }),
+        new Request(`http://localhost${path}`, { method: "POST", headers }),
         handlerInfo,
       );
 
-    const response = await post("/fetch/feed-b");
+    const response = await post("/fetch/feed-b", {
+      cookie: "feeds-locale=sv",
+    });
     assertEquals(response.status, 200);
     const fragment = await response.text();
     assertStringIncludes(fragment, 'data-feed-id="feed-b"');
     assertStringIncludes(fragment, "<h3>example.com</h3>");
+    assertStringIncludes(fragment, " inlägg</span>");
     assertEquals(fragment.includes('data-feed-id="feed-a"'), false);
     assertEquals(requested.length > 0, true);
     assertEquals(requested.every((url) => url.includes("/b.xml")), true);
