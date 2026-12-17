@@ -64,17 +64,6 @@ const svgContentType = {
 const cssContentType = {
   "content-type": "text/css; charset=utf-8",
 };
-const articleContentSecurityPolicy = [
-  "default-src 'none'",
-  "script-src 'none'",
-  "style-src 'self'",
-  "img-src * data:",
-  "media-src *",
-  "font-src *",
-  "base-uri 'self' https: http:",
-  "form-action 'none'",
-  "object-src 'none'",
-].join("; ");
 const jsContentType = {
   "content-type": "text/javascript; charset=utf-8",
 };
@@ -123,6 +112,24 @@ export async function app(
 ): Promise<Deno.ServeDefaultExport> {
   const css = await fetchFile("../assets/styles.css");
   const articleCss = await fetchFile("../assets/article.css");
+  const articleCssDigest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(articleCss),
+  );
+  const articleCssHash = btoa(
+    String.fromCharCode(...new Uint8Array(articleCssDigest)),
+  );
+  const articleContentSecurityPolicy = [
+    "default-src 'none'",
+    "script-src 'none'",
+    `style-src 'sha256-${articleCssHash}'`,
+    "img-src * data:",
+    "media-src *",
+    "font-src *",
+    "base-uri 'self' https: http:",
+    "form-action 'none'",
+    "object-src 'none'",
+  ].join("; ");
   const js = await fetchFile("../assets/reader.js");
   const themeJs = await fetchFile("../assets/theme.js");
   const icon = await fetchFile("../assets/rss-icon.svg");
@@ -546,13 +553,16 @@ export async function app(
           meta,
         });
         const marker = "<!-- stewpot-article-content -->";
-        if (!result.content.includes(marker)) {
-          throw new Error("article template is missing its content marker");
+        const styleMarker = "/* stewpot-article-css */";
+        if (
+          !result.content.includes(marker) ||
+          !result.content.includes(styleMarker)
+        ) {
+          throw new Error("article template is missing a content marker");
         }
-        const html = result.content.replace(
-          marker,
-          item.content ?? item.summary ?? "",
-        );
+        const html = result.content
+          .replace(styleMarker, articleCss)
+          .replace(marker, item.content ?? item.summary ?? "");
         const headers = new Headers(htmlContentType);
         headers.set("content-security-policy", articleContentSecurityPolicy);
         headers.set("referrer-policy", "no-referrer");

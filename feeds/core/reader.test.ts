@@ -639,11 +639,6 @@ Deno.test("reader opens an item in a sandboxed reading pane", async () => {
       article.response.headers.get("content-security-policy") ?? "",
       "script-src 'none'",
     );
-    assertStringIncludes(
-      article.response.headers.get("content-security-policy") ?? "",
-      "style-src 'self'",
-    );
-    assertEquals(article.html.includes("<style"), false);
 
     const articleCss = await get(handler, "/article.css");
     assertEquals(articleCss.response.status, 200);
@@ -652,6 +647,21 @@ Deno.test("reader opens an item in a sandboxed reading pane", async () => {
       "text/css; charset=utf-8",
     );
     assertStringIncludes(articleCss.html, ".body > :first-child");
+    assertStringIncludes(
+      article.html,
+      `<style>${articleCss.html}</style>`,
+    );
+    const articleCssDigest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(articleCss.html),
+    );
+    const articleCssHash = btoa(
+      String.fromCharCode(...new Uint8Array(articleCssDigest)),
+    );
+    assertStringIncludes(
+      article.response.headers.get("content-security-policy") ?? "",
+      `style-src 'sha256-${articleCssHash}'`,
+    );
 
     const missing = await get(handler, "/pane?item=feed-1%2Fnope");
     assertEquals(missing.response.status, 404);
