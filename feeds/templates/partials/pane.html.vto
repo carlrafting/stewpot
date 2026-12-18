@@ -1,16 +1,16 @@
 {{ if open }}
 <div class="bar">
-  <a class="back" href="{{ backHref }}" aria-label="Back to the list">←</a>
+  <a class="back" href="{{ backHref }}" aria-label="{{ translations.back_to_list }}">←</a>
   <span class="where"><i class="sw sw-{{ open.view.swatch }}"></i>{{ open.view.hostname }} · {{ open.view.format }}{{ if open.position }} · {{ open.position }}{{ /if }}</span>
   <span class="r">
-    <button type="button" class="btn panel-toggle" data-toggle="reader" title="Hide reading pane (\)">hide <kbd>\</kbd></button>
-    {{ if open.view.url }}<a class="btn" href="{{ open.view.url }}" target="_blank" rel="noopener noreferrer" title="Open the original (o)">↗ open <kbd>o</kbd></a>{{ /if }}
+    <button type="button" class="btn panel-toggle" data-toggle="reader" title="{{ translations.hide_reader }} (\)">{{ translations.hide }} <kbd>\</kbd></button>
+    {{ if open.view.url }}<a class="btn" href="{{ open.view.url }}" target="_blank" rel="noopener noreferrer" title="{{ translations.open_original }} (o)">↗ {{ translations.read }} <kbd>o</kbd></a>{{ /if }}
   </span>
 </div>
 <iframe class="article" title="{{ open.view.title }}" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" src="{{ open.articleHref }}"></iframe>
-<nav class="pager" aria-label="Items">
-  {{ if open.prev }}<a class="btn" href="{{ open.prev }}" rel="prev" title="Previous item (k)">← previous <kbd>k</kbd></a>{{ else }}<span></span>{{ /if }}
-  {{ if open.next }}<a class="btn primary" href="{{ open.next }}" rel="next" title="Next item (j)">next → <kbd>j</kbd></a>{{ /if }}
+<nav class="pager" aria-label="{{ translations.items }}">
+  {{ if open.prev }}<a class="btn" href="{{ open.prev }}" rel="prev" title="{{ translations.previous_item }} (k)">← {{ translations.previous }}</a>{{ else }}<span></span>{{ /if }}
+  {{ if open.next }}<a class="btn primary" href="{{ open.next }}" rel="next" title="{{ translations.next_item }} (j)">{{ translations.next }} →</a>{{ /if }}
 </nav>
 {{ else }}
 <div class="bar bar-empty"><span class="r"><button type="button" class="btn panel-toggle" data-toggle="reader" title="Hide reading pane (\)">hide <kbd>\</kbd></button></span></div>

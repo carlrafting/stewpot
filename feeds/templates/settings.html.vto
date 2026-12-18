@@ -1,10 +1,10 @@
 {{ layout "layout.html.vto" }}
 <main id="main" class="settings" tabindex="-1">
-  <header class="top"><h1>Settings</h1><span class="sub">saved automatically</span></header>
+  <header class="top"><h1>{{ translations.settings }}</h1><span class="sub">{{ translations.saved_automatically }}</span></header>
   <div class="settings-layout">
     <div class="sections">
       <section id="appearance" aria-labelledby="h-appearance">
-        <h2 id="h-appearance" class="section-label">Appearance</h2>
+        <h2 id="h-appearance" class="section-label">{{ translations.appearance }}</h2>
         <div class="panel">
           <div class="setting">
             <div><h3 id="language-label">{{ translations.language }}</h3><p>{{ translations.save_language_description }}</p></div>
@@ -18,7 +18,7 @@
             </form>
           </div>
           <div class="setting">
-            <div><h3 id="theme-label">Theme</h3><p>Auto follows your system setting. Saved in this browser.</p></div>
+            <div><h3 id="theme-label">{{ translations.theme }}</h3><p>{{ translations.theme_description }}</p></div>
             <div class="seg" role="radiogroup" aria-labelledby="theme-label" data-theme-picker>
               <label><input type="radio" name="theme" value="auto" checked><span>auto</span></label>
               <label><input type="radio" name="theme" value="light"><span>light</span></label>
@@ -28,37 +28,37 @@
         </div>
       </section>
       <section id="server" aria-labelledby="h-server">
-        <h2 id="h-server" class="section-label">Server <span>· set in config.ts or with flags, shown for reference</span></h2>
+        <h2 id="h-server" class="section-label">{{ translations.server }} <span>· {{ translations.server_description }}</span></h2>
         <div class="panel">
           {{ if info.address }}
           <div class="setting">
-            <div><h3>Address</h3><p>{{ info.loopback ? "Only this computer can reach it." : "Other computers on your network can reach it." }} Change with --hostname / --port.</p></div>
+            <div><h3>{{ translations.address }}</h3><p>{{ info.loopback ? translations.address_loopback : translations.address_network }} Change with --hostname / --port.</p></div>
             <code class="val">{{ info.address }}</code>
           </div>
           {{ /if }}
           <div class="setting">
-            <div><h3>Password</h3><p>Needed when bound beyond localhost. Set READER_USERNAME and READER_PASSWORD.</p></div>
+            <div><h3>{{ translations.password }}</h3><p>{{ translations.password_description }}</p></div>
             <code class="val">{{ info.auth ? "on · basic auth" : "off · loopback" }}</code>
           </div>
           {{ if info.storage }}
           <div class="setting">
-            <div><h3>Storage</h3><p>Set with storage.type in config.ts.</p></div>
+            <div><h3>{{ translations.storage }}</h3><p>{{ translations.storage_description }}</p></div>
             <code class="val">{{ info.storage }}</code>
           </div>
           {{ /if }}
           {{ if info.root }}
           <div class="setting">
-            <div><h3>Data folder</h3><p>Change with STEWPOT_ROOT.</p></div>
+            <div><h3>{{ translations.data_folder }}</h3><p>{{ translations.data_folder_description }}</p></div>
             <code class="val">{{ info.root }}</code>
           </div>
           {{ /if }}
         </div>
       </section>
       <section id="about" aria-labelledby="h-about">
-        <h2 id="h-about" class="section-label">About</h2>
+        <h2 id="h-about" class="section-label">{{ translations.about }}</h2>
         {{ if info.development }}
         <div class="banner dev" role="note">
-          <p><strong>Development build.</strong> Running from <code>{{ info.development.from }}</code>. Upgrades are off here: pull and restart to update.</p>
+          <p><strong>{{ translations.development_build }}</strong> <code>{{ info.development.from }}</code>. {{ translations.development_description }}</p>
         </div>
         {{ /if }}
         <div class="banner restart" data-restart-banner role="status"{{ if !(upgrade && upgrade.installed && upgrade.mode === "manual") }} hidden{{ /if }}>
@@ -70,8 +70,8 @@
           </div>
           {{ if info.development || !upgrade }}
           <div class="setting">
-            <div><h3>Upgrading</h3><p>{{ if info.development }}Pull the latest changes in your working copy, then restart the reader.{{ else }}Run this in a terminal, then restart the reader.{{ /if }}</p></div>
-            {{ if info.development }}<button type="button" class="btn" disabled>upgrade unavailable</button>{{ else }}<span class="copy"><code class="val">feeds upgrade</code><button type="button" class="btn" data-copy="feeds upgrade">copy</button></span>{{ /if }}
+            <div><h3>{{ translations.upgrading }}</h3><p>{{ if info.development }}{{ translations.upgrading_pull }}{{ else }}{{ translations.upgrading_terminal }}{{ /if }}</p></div>
+            {{ if info.development }}<button type="button" class="btn" disabled>{{ translations.upgrading_unavailable }}</button>{{ else }}<span class="copy"><code class="val">feeds upgrade</code><button type="button" class="btn" data-copy="feeds upgrade">{{ translations.copy }}</button></span>{{ /if }}
           </div>
           {{ else }}
           <div class="setting" data-upgrade data-mode="{{ upgrade.mode }}" data-current="{{ upgrade.current }}">
@@ -85,17 +85,17 @@
             </span>
           </div>
           <div class="setting">
-            <div><h3>Prefer the terminal?</h3><p>Run this, then restart the reader.</p></div>
-            <span class="copy"><code class="val">feeds upgrade</code><button type="button" class="btn" data-copy="feeds upgrade">copy</button></span>
+            <div><h3>{{ translations.upgrading }}</h3><p>{{ translations.upgrading_terminal }}</p></div>
+            <span class="copy"><code class="val">feeds upgrade</code><button type="button" class="btn" data-copy="feeds upgrade">{{ translations.copy }}</button></span>
           </div>
           {{ /if }}
         </div>
       </section>
     </div>
-    <nav class="toc" aria-label="Settings sections">
-      <a href="#appearance">Appearance</a>
-      <a href="#server">Server</a>
-      <a href="#about">About</a>
+    <nav class="toc" aria-label="{{ translations.sections }}">
+      <a href="#appearance">{{ translations.appearance }}</a>
+      <a href="#server">{{ translations.server }}</a>
+      <a href="#about">{{ translations.about }}</a>
     </nav>
   </div>
 </main>

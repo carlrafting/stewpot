@@ -771,6 +771,42 @@ Deno.test("reader escapes article metadata and rejects unsafe base URLs", async 
   }
 });
 
+Deno.test("reader renders JSON text content as text", async () => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const feed: FeedData = {
+      id: "feed-1",
+      url: "https://example.com/feed.json",
+      format: "json",
+    };
+    await Deno.mkdir(join(directory, "items"));
+    await Deno.writeTextFile(
+      join(directory, "items", `${feed.id}.json`),
+      JSON.stringify([{
+        id: "item-1",
+        feed: feed.id,
+        title: "Plain text",
+        content: "A <em>literal</em> & $&\nSecond line",
+        content_format: "text",
+      }]),
+    );
+    const handler = await app(
+      [feed],
+      new FsStorage(join(directory, "feeds.json")),
+    );
+
+    const article = await get(handler, "/article?item=feed-1%2Fitem-1");
+    assertEquals(article.response.status, 200);
+    assertStringIncludes(
+      article.html,
+      "A &lt;em&gt;literal&lt;/em&gt; &amp; $&amp;<br>Second line",
+    );
+    assertEquals(article.html.includes("<em>literal</em>"), false);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});
+
 Deno.test("reader shows an item's new text after it changes", async () => {
   const directory = await Deno.makeTempDir();
   try {
@@ -822,7 +858,7 @@ Deno.test("reader filters the river by source", async () => {
 Deno.test("reader shows an empty state for a source without items", async () => {
   await withItems(async (handler) => {
     const { html } = await get(handler, "/?source=feed-1");
-    assertStringIncludes(html, "example.com hasn't posted yet");
+    assertStringIncludes(html, "No posts yet from example.com");
   }, []);
 });
 
@@ -868,7 +904,7 @@ Deno.test("reader marks a source whose last fetch failed", async () => {
     await failed.body?.cancel();
 
     const { html } = await get(handler, "/?source=feed-1");
-    assertStringIncludes(html, "This feed couldn't be fetched");
+    assertStringIncludes(html, "Unable to fetch this feed");
     assertStringIncludes(html, "older items, still readable");
     const sources = await get(handler, "/sources");
     assertStringIncludes(sources.html, "state-failed");
