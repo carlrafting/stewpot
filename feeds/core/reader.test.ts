@@ -94,6 +94,66 @@ Deno.test("reader renders feeds and escapes feed content", async () => {
   }
 });
 
+Deno.test("reader localizes the redesigned interface", async () => {
+  const handler = await app([], new FsStorage("unused"));
+  const swedish = await handler.fetch(
+    new Request("http://localhost/", {
+      headers: { "accept-language": "sv-SE, en;q=0.8" },
+    }),
+    handlerInfo,
+  );
+  const html = await swedish.text();
+
+  assertStringIncludes(html, '<html lang="sv"');
+  assertStringIncludes(html, "Allt");
+  assertStringIncludes(html, "Källor");
+  assertStringIncludes(html, "Inställningar");
+  assertStringIncludes(swedish.headers.get("vary") ?? "", "Cookie");
+
+  const messages = await handler.fetch(
+    new Request("http://localhost/locales/sv.json"),
+    handlerInfo,
+  );
+  assertEquals(messages.status, 200);
+  assertEquals(
+    (await messages.json()).feed_sources,
+    "Flödeskällor",
+  );
+
+  const selectLocale = await handler.fetch(
+    new Request("https://localhost/locale", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "locale=sv",
+    }),
+    handlerInfo,
+  );
+  assertEquals(selectLocale.status, 303);
+  assertEquals(selectLocale.headers.get("location"), "/");
+  assertStringIncludes(selectLocale.headers.get("set-cookie") ?? "", "Secure");
+
+  const persisted = await handler.fetch(
+    new Request("http://localhost/", {
+      headers: {
+        cookie: "feeds-locale=sv",
+        "accept-language": "en",
+      },
+    }),
+    handlerInfo,
+  );
+  assertStringIncludes(await persisted.text(), '<html lang="sv"');
+
+  const unsupported = await handler.fetch(
+    new Request("http://localhost/locale", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "locale=fr",
+    }),
+    handlerInfo,
+  );
+  assertEquals(unsupported.status, 400);
+});
+
 Deno.test("reader requires HTTP Basic authentication when configured", async () => {
   const handler = await app([], new FsStorage("unused"), {
     username: "reader",

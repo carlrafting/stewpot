@@ -10,6 +10,12 @@ import {
   subscribeToFeed,
   SubscriptionError,
 } from "./main.ts";
+import {
+  getTranslations,
+  localeCookie,
+  type ReaderLocale,
+  resolveReaderLocale,
+} from "./i18n.ts";
 import { feedsToOpml, importOpml } from "./opml.ts";
 import {
   type FetchState,
@@ -66,6 +72,9 @@ const cssContentType = {
 };
 const jsContentType = {
   "content-type": "text/javascript; charset=utf-8",
+};
+const localeContentType = {
+  "content-type": "application/json; charset=utf-8",
 };
 
 // Feed content is shown in a sandboxed iframe; this keeps anything that slips
@@ -134,6 +143,8 @@ export async function app(
   const themeJs = await fetchFile("../assets/theme.js");
   const icon = await fetchFile("../assets/rss-icon.svg");
   const mark = await fetchFile("../assets/stewpot-mark.svg");
+  const localeEn = await fetchFile("../assets/locales/en.json");
+  const localeSv = await fetchFile("../assets/locales/sv.json");
   const templates = vento({
     includes: new UrlLoader(new URL("../templates/", import.meta.url)),
     autoescape: true,
@@ -226,11 +237,16 @@ export async function app(
   };
 
   /** Source cards for the given feeds, or for all of them, in feed order. */
-  const renderCards = async (only?: FeedData[]) => {
+  const renderCards = async (
+    only?: FeedData[],
+    locale: ReaderLocale = "en",
+  ) => {
     const { sources } = await snapshot();
     const ids = only && new Set(only.map((feed) => feed.id));
     return (await templates.run("partials/source-cards.html.vto", {
       sources: ids ? sources.filter((source) => ids.has(source.id)) : sources,
+      translations: getTranslations(locale),
+      locale,
     })).content;
   };
 
@@ -289,14 +305,22 @@ export async function app(
   const page = async (
     template: string,
     data: Record<string, unknown>,
+    request: Request,
     status = 200,
   ) => {
+    const locale = resolveReaderLocale(request);
+    const translations = getTranslations(locale);
     const result = await templates.run(template, {
       title: `${denoConfig.name} - v${denoConfig.version}`,
       ...data,
+      locale,
+      translations,
+      isEnglish: locale === "en",
+      isSwedish: locale === "sv",
     });
     const headers = new Headers(htmlContentType);
     headers.set("content-security-policy", contentSecurityPolicy);
+    headers.set("vary", "Accept-Language, Cookie");
     if (auth) headers.set("cache-control", "no-store");
     return new Response(result.content, { status, headers });
   };
@@ -328,9 +352,15 @@ export async function app(
         try {
           for (const feed of [...feeds]) await runFetch(feed);
           await store.saveFeeds(feeds);
-          return new Response(await renderCards(), {
-            headers: htmlContentType,
-          });
+          return new Response(
+            await renderCards(
+              undefined,
+              resolveReaderLocale(request),
+            ),
+            {
+              headers: htmlContentType,
+            },
+          );
         } catch (error) {
           console.error("failed to fetch all feeds", error);
           return new Response("Failed to fetch feeds", { status: 500 });
@@ -363,9 +393,15 @@ export async function app(
           await store.saveFeeds(feeds);
           // fetchFeed replaces the feed entry, so look it up again.
           const updated = feeds.find((entry) => entry.id === id) ?? feed;
-          return new Response(await renderCards([updated]), {
-            headers: htmlContentType,
-          });
+          return new Response(
+            await renderCards(
+              [updated],
+              resolveReaderLocale(request),
+            ),
+            {
+              headers: htmlContentType,
+            },
+          );
         } catch (error) {
           console.error(`failed to fetch feed ${id}`, error);
           return new Response("Failed to fetch feed", { status: 500 });
@@ -403,7 +439,10 @@ export async function app(
           if (!feed) {
             return jsonResponse(400, { error: "subscription cancelled" });
           }
-          return jsonResponse(201, { feed, html: await renderCards([feed]) });
+          return jsonResponse(201, {
+            feed,
+            html: await renderCards([feed], resolveReaderLocale(request)),
+          });
         } catch (error) {
           if (error instanceof ConfirmationRequiredError) {
             return jsonResponse(200, {
@@ -434,6 +473,26 @@ export async function app(
             "cache-control": "no-store",
           },
         });
+      }
+
+      if (url.pathname === "/locale") {
+        if (request.method !== "POST") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { allow: "POST" },
+          });
+        }
+
+        const form = await request.formData().catch(() => undefined);
+        const locale = form?.get("locale");
+        if (locale !== "en" && locale !== "sv") {
+          return new Response("Unsupported locale", { status: 400 });
+        }
+        const headers = new Headers({
+          location: "/",
+          "set-cookie": localeCookie(locale, url.protocol === "https:"),
+        });
+        return new Response(null, { status: 303, headers });
       }
 
       if (url.pathname === "/import") {
@@ -472,7 +531,9 @@ export async function app(
         }
 
         // One snapshot for all the new cards: an import can add hundreds.
-        const html = result.added.length ? await renderCards(result.added) : "";
+        const html = result.added.length
+          ? await renderCards(result.added, resolveReaderLocale(request))
+          : "";
         return jsonResponse(200, {
           added: result.added.length,
           skipped: result.skipped,
@@ -533,6 +594,14 @@ export async function app(
         });
       }
 
+      if (url.pathname === "/locales/en.json") {
+        return new Response(localeEn, { headers: localeContentType });
+      }
+
+      if (url.pathname === "/locales/sv.json") {
+        return new Response(localeSv, { headers: localeContentType });
+      }
+
       const isRead = request.method === "GET" || request.method === "HEAD";
 
       if (url.pathname === "/article" && isRead) {
@@ -572,19 +641,29 @@ export async function app(
 
       if (url.pathname === "/" && isRead) {
         const data = await riverData(url);
-        return await page("reader.html.vto", {
-          ...data,
-          page: "river",
-          bodyClass: [
-            data.sources.length ? "with-pane" : "",
-            data.open ? "has-open" : "",
-          ].filter(Boolean).join(" "),
-        }, data.notFound ? 404 : 200);
+        return await page(
+          "reader.html.vto",
+          {
+            ...data,
+            page: "river",
+            bodyClass: [
+              data.sources.length ? "with-pane" : "",
+              data.open ? "has-open" : "",
+            ].filter(Boolean).join(" "),
+          },
+          request,
+          data.notFound ? 404 : 200,
+        );
       }
 
       if (url.pathname === "/pane" && isRead) {
         const data = await riverData(url);
-        const result = await templates.run("partials/pane.html.vto", data);
+        const locale = resolveReaderLocale(request);
+        const result = await templates.run("partials/pane.html.vto", {
+          ...data,
+          locale,
+          translations: getTranslations(locale),
+        });
         return new Response(result.content, {
           status: data.open ? 200 : 404,
           headers: htmlContentType,
@@ -598,14 +677,14 @@ export async function app(
           page: "sources",
           failing: data.sources.filter((source) => source.state === "failed")
             .length,
-        });
+        }, request);
       }
 
       if (url.pathname === "/settings" && isRead) {
         return await page("settings.html.vto", {
           ...common(await snapshot()),
           page: "settings",
-        });
+        }, request);
       }
 
       return new Response("404 Not Found", {

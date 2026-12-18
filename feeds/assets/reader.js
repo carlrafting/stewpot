@@ -9,6 +9,18 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const errorMessage = (error) =>
   error instanceof Error ? error.message : String(error);
 
+const locale = document.documentElement.lang;
+const messagesResponse = await fetch(`/locales/${locale}.json`);
+if (!messagesResponse.ok) {
+  throw new Error(`Unable to load ${locale} translations`);
+}
+const messages = await messagesResponse.json();
+const t = (key, values = {}) =>
+  (messages[key] || key).replace(
+    /\{(\w+)\}/g,
+    (_, name) => `${values[name] ?? ""}`,
+  );
+
 // Status messages. A message can be carried over a reload with `flash`.
 const toast = $("#toast");
 let toastTimer;
@@ -73,11 +85,11 @@ for (const form of $$("form[data-subscribe]")) {
     const url = input.value.trim();
     if (!url) return;
     button.disabled = true;
-    say("Subscribing…", { sticky: true });
+    say(t("subscribing"), { sticky: true });
     try {
       let result = await postSubscribe({ url });
       if (result.confirmationRequired) {
-        if (!confirm(`Subscribe to the feed found at "${result.url}"?`)) {
+        if (!confirm(t("confirm_discovered", { url: result.url }))) {
           say("");
           return;
         }
@@ -85,7 +97,7 @@ for (const form of $$("form[data-subscribe]")) {
       }
       const host = new URL(result.feed.url).hostname;
       reloadWith(
-        `Subscribed to ${host}`,
+        t("subscribed", { host }),
         `/?source=${encodeURIComponent(result.feed.id)}`,
       );
     } catch (error) {
@@ -101,16 +113,20 @@ for (const form of $$("form[data-subscribe]")) {
 const importInput = $('[name="import-file"]');
 
 const describeImport = ({ added, skipped }) => {
-  if (added === 0 && skipped.length === 0) return "No feeds found in the file";
-  if (added === 0) return `No new feeds, skipped ${skipped.length}`;
-  const feeds = added === 1 ? "feed" : "feeds";
+  if (added === 0 && skipped.length === 0) return t("no_feeds_found");
+  if (added === 0) return t("no_new_feeds_skipped", { count: skipped.length });
+  const feeds = t(added === 1 ? "feed" : "feeds");
   return skipped.length > 0
-    ? `Imported ${added} ${feeds}, skipped ${skipped.length}`
-    : `Imported ${added} ${feeds}`;
+    ? t("imported_with_skipped", {
+      count: added,
+      feeds,
+      skipped: skipped.length,
+    })
+    : t("imported", { count: added, feeds });
 };
 
 const importFile = async (file) => {
-  say("Importing…", { sticky: true });
+  say(t("importing"), { sticky: true });
   try {
     const response = await fetch("/import", {
       method: "POST",
@@ -156,7 +172,9 @@ const progress = $(".progress");
 const showProgress = (done, total, name) => {
   if (!progress) return;
   progress.hidden = false;
-  $(".label", progress).textContent = `fetching ${done} / ${total}`;
+  $(".label", progress).textContent = `${
+    t("fetching").toLowerCase()
+  } ${done} / ${total}`;
   $(".now", progress).textContent = name;
   $(".track i", progress).style.setProperty(
     "--done",

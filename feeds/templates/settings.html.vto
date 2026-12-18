@@ -7,6 +7,17 @@
         <h2 id="h-appearance" class="section-label">Appearance</h2>
         <div class="panel">
           <div class="setting">
+            <div><h3 id="language-label">{{ translations.language }}</h3><p>{{ translations.save_language_description }}</p></div>
+            <form action="/locale" method="post">
+              <label class="visually-hidden" for="locale">{{ translations.language }}</label>
+              <select id="locale" name="locale">
+                <option value="en"{{ if isEnglish }} selected{{ /if }}>English</option>
+                <option value="sv"{{ if isSwedish }} selected{{ /if }}>Svenska</option>
+              </select>
+              <button type="submit" class="btn">{{ translations.save_language }}</button>
+            </form>
+          </div>
+          <div class="setting">
             <div><h3 id="theme-label">Theme</h3><p>Auto follows your system setting. Saved in this browser.</p></div>
             <div class="seg" role="radiogroup" aria-labelledby="theme-label" data-theme-picker>
               <label><input type="radio" name="theme" value="auto" checked><span>auto</span></label>

@@ -4,7 +4,7 @@
   {{ include "partials/first-run.html.vto" }}
   {{ else }}
   <header class="top">
-    <h1>{{ current ? current.hostname : "Everything" }}</h1>
+    <h1>{{ current ? current.hostname : translations.everything }}</h1>
     <span class="sub">{{ if current }}{{ current.format }} · {{ String(current.itemCount) }} {{ current.itemCount === 1 ? "item" : "items" }}{{ else }}{{ String(itemTotal) }} {{ itemTotal === 1 ? "item" : "items" }} from {{ String(sources.length) }} {{ sources.length === 1 ? "source" : "sources" }}{{ /if }}</span>
     <div class="act">
       {{ if current }}

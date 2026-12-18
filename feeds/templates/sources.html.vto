@@ -1,7 +1,7 @@
 {{ layout "layout.html.vto" }}
 <main id="main" class="sources" tabindex="-1">
   <header class="top">
-    <h1>Sources</h1>
+    <h1>{{ translations.sources }}</h1>
     <span class="sub">{{ String(sources.length) }} {{ sources.length === 1 ? "feed" : "feeds" }} · {{ String(itemTotal) }} items{{ if failing }} · {{ String(failing) }} failing{{ /if }}</span>
     <div class="act">
       <button type="button" class="btn" name="import" data-action="import">import</button>
