@@ -1,5 +1,3 @@
-import { serveFile } from "@std/http";
-import { fromFileUrl } from "@std/path/from-file-url";
 import vento from "ventojs/mod.js";
 import { UrlLoader } from "ventojs/loaders/url.js";
 import type { FsStorage, KvStorage } from "./storage.ts";
@@ -36,12 +34,12 @@ const readerAssetContentTypes = {
   locale: "application/json; charset=utf-8",
 };
 
-const readerAssets = {
-  icon: fromFileUrl(new URL("../assets/rss-icon.svg", import.meta.url)),
-  css: fromFileUrl(new URL("../assets/styles.css", import.meta.url)),
-  js: fromFileUrl(new URL("../assets/reader.js", import.meta.url)),
-  localeEn: fromFileUrl(new URL("../assets/locales/en.json", import.meta.url)),
-  localeSv: fromFileUrl(new URL("../assets/locales/sv.json", import.meta.url)),
+const readerAssetUrls = {
+  icon: new URL("../assets/rss-icon.svg", import.meta.url),
+  css: new URL("../assets/styles.css", import.meta.url),
+  js: new URL("../assets/reader.js", import.meta.url),
+  localeEn: new URL("../assets/locales/en.json", import.meta.url),
+  localeSv: new URL("../assets/locales/sv.json", import.meta.url),
 };
 
 const opmlContentTypes = ["application/xml", "text/xml", "text/x-opml"];
@@ -53,21 +51,30 @@ const jsonResponse = (status: number, body: unknown) =>
     headers: { "content-type": "application/json; charset=utf-8" },
   });
 
-const serveAsset = async (
-  request: Request,
-  path: string,
-  contentType: string,
-) => {
-  const response = await serveFile(request, path);
-  response.headers.set("content-type", contentType);
-  return response;
+const loadAsset = async (url: URL) => {
+  if (url.protocol === "file:") return await Deno.readTextFile(url);
+
+  const response = await fetch(url, { cache: "no-cache" });
+  if (!response.ok) {
+    throw new Error(`failed to load reader asset ${url}`);
+  }
+  return await response.text();
 };
 
-export function app(
+export async function app(
   feeds: FeedData[],
   store: FsStorage | KvStorage,
   auth?: ReaderAuth,
-): Deno.ServeDefaultExport {
+): Promise<Deno.ServeDefaultExport> {
+  const [icon, css, js, localeEn, localeSv] = await Promise.all([
+    loadAsset(readerAssetUrls.icon),
+    loadAsset(readerAssetUrls.css),
+    loadAsset(readerAssetUrls.js),
+    loadAsset(readerAssetUrls.localeEn),
+    loadAsset(readerAssetUrls.localeSv),
+  ]);
+  const readerAssets = { icon, css, js, localeEn, localeSv };
+
   const templates = vento({
     includes: new UrlLoader(new URL("../templates/", import.meta.url)),
     autoescape: true,
@@ -336,43 +343,33 @@ export function app(
       }
 
       if (url.pathname === "/rss-icon.svg") {
-        return await serveAsset(
-          request,
-          readerAssets.icon,
-          readerAssetContentTypes.icon,
-        );
+        return new Response(readerAssets.icon, {
+          headers: { "content-type": readerAssetContentTypes.icon },
+        });
       }
 
       if (url.pathname === "/styles.css") {
-        return await serveAsset(
-          request,
-          readerAssets.css,
-          readerAssetContentTypes.css,
-        );
+        return new Response(readerAssets.css, {
+          headers: { "content-type": readerAssetContentTypes.css },
+        });
       }
 
       if (url.pathname === "/reader.js") {
-        return await serveAsset(
-          request,
-          readerAssets.js,
-          readerAssetContentTypes.js,
-        );
+        return new Response(readerAssets.js, {
+          headers: { "content-type": readerAssetContentTypes.js },
+        });
       }
 
       if (url.pathname === "/locales/en.json") {
-        return await serveAsset(
-          request,
-          readerAssets.localeEn,
-          readerAssetContentTypes.locale,
-        );
+        return new Response(readerAssets.localeEn, {
+          headers: { "content-type": readerAssetContentTypes.locale },
+        });
       }
 
       if (url.pathname === "/locales/sv.json") {
-        return await serveAsset(
-          request,
-          readerAssets.localeSv,
-          readerAssetContentTypes.locale,
-        );
+        return new Response(readerAssets.localeSv, {
+          headers: { "content-type": readerAssetContentTypes.locale },
+        });
       }
 
       if (url.pathname === "/") {
