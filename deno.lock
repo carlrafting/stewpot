@@ -1,7 +1,6 @@
 {
   "version": "5",
   "specifiers": {
-    "jsr:@std/assert@*": "1.0.19",
     "jsr:@std/assert@^1.0.19": "1.0.19",
     "jsr:@std/async@^1.5.1": "1.5.1",
     "jsr:@std/cli@^1.0.32": "1.0.32",
@@ -13,24 +12,27 @@
     "jsr:@std/fs@^1.0.24": "1.0.24",
     "jsr:@std/html@^1.0.7": "1.0.7",
     "jsr:@std/http@^1.1.3": "1.1.4",
+    "jsr:@std/http@^1.1.4": "1.1.4",
     "jsr:@std/internal@^1.0.12": "1.0.14",
     "jsr:@std/internal@^1.0.14": "1.0.14",
     "jsr:@std/media-types@^1.1.0": "1.1.0",
     "jsr:@std/net@^1.0.7": "1.0.7",
-    "jsr:@std/path@1.1.6": "1.1.6",
     "jsr:@std/path@^1.1.5": "1.1.6",
     "jsr:@std/path@^1.1.6": "1.1.6",
     "jsr:@std/semver@^1.0.8": "1.0.8",
     "jsr:@std/streams@^1.2.0": "1.2.0",
-    "jsr:@std/testing@^1.0.20": "1.0.21",
+    "jsr:@std/testing@^1.0.21": "1.0.21",
     "jsr:@std/toml@^1.0.3": "1.0.11",
     "jsr:@std/ulid@*": "1.0.0",
     "jsr:@std/ulid@1": "1.0.0",
     "jsr:@std/yaml@^1.0.5": "1.1.0",
+    "jsr:@stewpot/cli@0.2": "0.2.0",
+    "jsr:@stewpot/html@~0.3.2": "0.3.2",
+    "jsr:@stewpot/middleware@0.5": "0.5.0",
     "npm:feedsmith@^2.9.6": "2.9.6",
-    "npm:markdown-it@^14.1.0": "14.3.2",
+    "npm:markdown-it@^14.3.4": "14.3.4",
     "npm:marked@^17.0.6": "17.0.6",
-    "npm:ventojs@^2.4.0": "2.4.0"
+    "npm:ventojs@^2.4.2": "2.4.2"
   },
   "jsr": {
     "@std/assert@1.0.19": {
@@ -125,7 +127,7 @@
     "@std/testing@1.0.21": {
       "integrity": "a0d14b2519005242821565091127c7d6fa96ca1b330e84e9249afcd602ee764f",
       "dependencies": [
-        "jsr:@std/assert@^1.0.19",
+        "jsr:@std/assert",
         "jsr:@std/async",
         "jsr:@std/data-structures",
         "jsr:@std/fs",
@@ -147,6 +149,26 @@
     },
     "@std/yaml@1.1.0": {
       "integrity": "fc1c5c63e05c4c5eb6118355f557958035d41940d6c29d35b306ef7155d6edb0"
+    },
+    "@stewpot/cli@0.2.0": {
+      "integrity": "1bd48819ab279994d1004db5395966be3b6c9208e925069996bb1fcc5b654e7a",
+      "dependencies": [
+        "jsr:@std/fmt",
+        "jsr:@std/path@^1.1.6"
+      ]
+    },
+    "@stewpot/html@0.3.2": {
+      "integrity": "2915a116bc3f07c2ffc12878c7d5ecd947b4a814717f16207f12ef2b13362756",
+      "dependencies": [
+        "jsr:@std/html"
+      ]
+    },
+    "@stewpot/middleware@0.5.0": {
+      "integrity": "5e1f28e060dfd8192d0c09bc22018f96791f7e1be29937f9f488e01c439122a4",
+      "dependencies": [
+        "jsr:@std/http@^1.1.3",
+        "jsr:@std/path@^1.1.6"
+      ]
     }
   },
   "npm": {
@@ -194,14 +216,14 @@
     "is-unsafe@2.0.0": {
       "integrity": "sha512-2LdV822R+wmI86unXA93WCFpL6g+av8ynWk0nrHyJqGop5VoocYsSLFgN8jrfalT6iGeLNM4KXuVSsULP53kEA=="
     },
-    "linkify-it@5.0.2": {
-      "integrity": "sha512-ONTm2jCMAVZjgQa/Fy1kScXsuOoF5NPTsoFBdE1KVIZ2vAh/r9+Bqo+0jINCBYnavTPQZz38QzFTme79ENoN3Q==",
+    "linkify-it@5.0.4": {
+      "integrity": "sha512-LQa75vMl41qm+x6IfNJ36KR9eQwd+aKPJXe7CD1o2OWJvcWdSgN82g6uIO9JA4Z0z6jn5OLe70tcWUP/5OaLlg==",
       "dependencies": [
         "uc.micro"
       ]
     },
-    "markdown-it@14.3.2": {
-      "integrity": "sha512-sHHjZ5fJKlgrG4qns2YwVcdNep35h5fERrfkD2YNsb9UFk0UIHarbiTaHKVMlPuWAoiilyK8Fv/jAm11slsY7Q==",
+    "markdown-it@14.3.4": {
+      "integrity": "sha512-vUEFS8bf/dNIJm63whqq0fMbyOBtNkzyaph7AGs3TD5Mv7NHxWNw6FnG7lpHozWUVlG4gHKnZSI9ldUPDaDPHw==",
       "dependencies": [
         "argparse",
         "entities@4.5.0",
@@ -234,8 +256,8 @@
     "uc.micro@2.1.0": {
       "integrity": "sha512-ARDJmphmdvUk6Glw7y9DQ2bFkKBHwQHLi2lsaH6PPmz/Ka9sFOBsBluozhDltWmnv9u/cF6Rt87znRTPV+yp/A=="
     },
-    "ventojs@2.4.0": {
-      "integrity": "sha512-U2qmlBKdhkqwcbtU6ivk2K5zKTsTg9fgoODrAzoSQBzQn+c5Q7RfkOdWimb/IJqqkd5fyEzqEowC6mH0JuOhTQ=="
+    "ventojs@2.4.2": {
+      "integrity": "sha512-8s/OVgVTiw8njyJRd98qVVcLKmZ7VHLw8zeBDji8TiC6k+myEBHok2QvZcRnKEmlF6BbFlc2887XAWaBY5Ep7Q=="
     },
     "xml-naming@0.3.0": {
       "integrity": "sha512-ghig2TBE/H11aOVgmahA3MhimvkBr6JIYknH/Dhdk10nXwdbIqBJsbfMxpvFPG8bAw77gN29aQWvKpmVoPlvPQ=="
@@ -314,56 +336,56 @@
           "jsr:@std/cli@^1.0.32",
           "jsr:@std/fmt@^1.0.10",
           "jsr:@std/fs@^1.0.24",
-          "jsr:@std/http@^1.1.3",
+          "jsr:@std/http@^1.1.4",
           "jsr:@std/path@^1.1.6",
           "jsr:@std/semver@^1.0.8",
-          "jsr:@std/testing@^1.0.20",
+          "jsr:@std/testing@^1.0.21",
           "jsr:@std/ulid@1",
           "jsr:@stewpot/cli@0.2",
           "jsr:@stewpot/html@~0.3.2",
           "npm:feedsmith@^2.9.6",
-          "npm:ventojs@^2.4.0"
+          "npm:ventojs@^2.4.2"
         ]
       },
       "html": {
         "dependencies": [
           "jsr:@std/assert@^1.0.19",
           "jsr:@std/html@^1.0.7",
-          "jsr:@std/testing@^1.0.20"
+          "jsr:@std/testing@^1.0.21"
         ]
       },
       "manage": {
         "dependencies": [
           "jsr:@std/assert@^1.0.19",
           "jsr:@std/front-matter@^1.0.9",
-          "jsr:@std/http@^1.1.3",
+          "jsr:@std/http@^1.1.4",
           "jsr:@std/path@^1.1.6",
           "jsr:@std/ulid@1",
-          "npm:markdown-it@^14.1.0",
-          "npm:ventojs@^2.4.0"
+          "npm:markdown-it@^14.3.4",
+          "npm:ventojs@^2.4.2"
         ]
       },
       "middleware": {
         "dependencies": [
           "jsr:@std/assert@^1.0.19",
-          "jsr:@std/http@^1.1.3",
+          "jsr:@std/http@^1.1.4",
           "jsr:@std/path@^1.1.6"
         ]
       },
       "routes": {
         "dependencies": [
           "jsr:@std/assert@^1.0.19",
-          "jsr:@std/http@^1.1.3",
-          "jsr:@std/testing@^1.0.20",
+          "jsr:@std/http@^1.1.4",
+          "jsr:@std/testing@^1.0.21",
           "jsr:@stewpot/middleware@0.5"
         ]
       },
       "ui": {
         "dependencies": [
           "jsr:@std/assert@^1.0.19",
-          "jsr:@std/http@^1.1.3",
+          "jsr:@std/http@^1.1.4",
           "jsr:@std/path@^1.1.6",
-          "jsr:@std/testing@^1.0.20",
+          "jsr:@std/testing@^1.0.21",
           "npm:marked@^17.0.6"
         ]
       }
