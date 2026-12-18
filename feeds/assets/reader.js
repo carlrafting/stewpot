@@ -38,7 +38,7 @@ const messages = await messagesResponse.json();
 const t = (key, values = {}) =>
   (messages[key] || key).replace(
     /\{(\w+)\}/g,
-    (_, name) => String(values[name] ?? ""),
+    (_, name) => `${values[name] ?? ""}`,
   );
 
 // Keep a feed expanded or collapsed, as the user left it.
