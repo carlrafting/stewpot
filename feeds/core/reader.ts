@@ -1,3 +1,5 @@
+import { serveFile } from "@std/http";
+import { fromFileUrl } from "@std/path/from-file-url";
 import vento from "ventojs/mod.js";
 import { UrlLoader } from "ventojs/loaders/url.js";
 import type { FsStorage, KvStorage } from "./storage.ts";
@@ -20,14 +22,17 @@ export interface ReaderAuth {
 const htmlContentType = {
   "content-type": "text/html; charset=utf-8",
 };
-const svgContentType = {
-  "content-type": "image/svg+xml; charset=utf-8",
+
+const readerAssetContentTypes = {
+  icon: "image/svg+xml; charset=utf-8",
+  css: "text/css; charset=utf-8",
+  js: "text/javascript; charset=utf-8",
 };
-const cssContentType = {
-  "content-type": "text/css; charset=utf-8",
-};
-const jsContentType = {
-  "content-type": "text/javascript; charset=utf-8",
+
+const readerAssets = {
+  icon: fromFileUrl(new URL("../assets/rss-icon.svg", import.meta.url)),
+  css: fromFileUrl(new URL("../assets/styles.css", import.meta.url)),
+  js: fromFileUrl(new URL("../assets/reader.js", import.meta.url)),
 };
 
 const opmlContentTypes = ["application/xml", "text/xml", "text/x-opml"];
@@ -39,25 +44,21 @@ const jsonResponse = (status: number, body: unknown) =>
     headers: { "content-type": "application/json; charset=utf-8" },
   });
 
-const fetchFile = async (filePath: string) => {
-  const response = await fetch(
-    new URL(filePath, import.meta.url),
-    { cache: "no-cache" },
-  );
-  if (!response.ok) {
-    throw new Error("response did not return a 200 OK status");
-  }
-  return await response.text();
+const serveAsset = async (
+  request: Request,
+  path: string,
+  contentType: string,
+) => {
+  const response = await serveFile(request, path);
+  response.headers.set("content-type", contentType);
+  return response;
 };
 
-export async function app(
+export function app(
   feeds: FeedData[],
   store: FsStorage | KvStorage,
   auth?: ReaderAuth,
-): Promise<Deno.ServeDefaultExport> {
-  const css = await fetchFile("../assets/styles.css");
-  const js = await fetchFile("../assets/reader.js");
-  const icon = await fetchFile("../assets/rss-icon.svg");
+): Deno.ServeDefaultExport {
   const templates = vento({
     includes: new UrlLoader(new URL("../templates/", import.meta.url)),
     autoescape: true,
@@ -280,21 +281,27 @@ export async function app(
       }
 
       if (url.pathname === "/rss-icon.svg") {
-        return new Response(icon, {
-          headers: svgContentType,
-        });
+        return await serveAsset(
+          request,
+          readerAssets.icon,
+          readerAssetContentTypes.icon,
+        );
       }
 
       if (url.pathname === "/styles.css") {
-        return new Response(css, {
-          headers: cssContentType,
-        });
+        return await serveAsset(
+          request,
+          readerAssets.css,
+          readerAssetContentTypes.css,
+        );
       }
 
       if (url.pathname === "/reader.js") {
-        return new Response(js, {
-          headers: jsContentType,
-        });
+        return await serveAsset(
+          request,
+          readerAssets.js,
+          readerAssetContentTypes.js,
+        );
       }
 
       if (url.pathname === "/") {
