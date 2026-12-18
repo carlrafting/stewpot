@@ -17,6 +17,13 @@ proxy. The generic `HOSTNAME` environment variable does not configure the
 reader's bind address; use `--hostname` or the `reader.hostname` config setting
 instead.
 
+## Reader language
+
+The web reader supports English and Swedish. It selects a language from the
+browser's `Accept-Language` preference and lets you override it with the
+language selector in the footer. Your selection is saved in a cookie and takes
+precedence over the browser preference.
+
 ## Where data is stored
 
 By default the CLI keeps its config, feeds and items in `~/.stewpot/feeds`. Set
