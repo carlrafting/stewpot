@@ -75,6 +75,8 @@ export interface FeedItem {
   summary?: string | null;
   /** content for feed item */
   content: string | null;
+  /** whether content is HTML or plain text */
+  content_format?: "html" | "text";
 }
 
 /**
@@ -155,6 +157,7 @@ export function mapToFeedItems(
           title: entry?.title ?? null,
           summary: entry?.summary ?? null,
           content: entry?.content ?? null,
+          content_format: "html",
           url: entry?.links?.[0].href,
           published: entry?.published,
           updated: entry?.updated,
@@ -173,6 +176,11 @@ export function mapToFeedItems(
           title: item?.title ?? "",
           url: item?.url,
           content: item?.content_text ?? item?.content_html ?? null,
+          content_format: item?.content_text
+            ? "text"
+            : item?.content_html
+            ? "html"
+            : undefined,
           published: item?.date_published,
         });
       }

@@ -60,7 +60,7 @@ for (const input of $$('[data-theme-picker] input[name="theme"]')) {
     try {
       localStorage.setItem("theme", input.value);
     } catch {
-      say("Couldn't save the theme in this browser.");
+      say(t("unable_save_theme"));
     }
   });
 }
@@ -101,7 +101,7 @@ for (const form of $$("form[data-subscribe]")) {
         `/?source=${encodeURIComponent(result.feed.id)}`,
       );
     } catch (error) {
-      say(`Couldn't subscribe: ${errorMessage(error)}`);
+      say(t("unable_subscribe", { error: errorMessage(error) }));
       input.focus();
     } finally {
       button.disabled = false;
@@ -138,7 +138,7 @@ const importFile = async (file) => {
     if (data.added > 0) reloadWith(describeImport(data), "/sources");
     else say(describeImport(data));
   } catch (error) {
-    say(`Couldn't import: ${errorMessage(error)}`);
+    say(t("unable_import", { error: errorMessage(error) }));
   }
 };
 
@@ -216,20 +216,20 @@ for (const button of $$('[name="fetch-all"]')) {
     for (const other of $$('[name="fetch-all"], [data-fetch]')) {
       other.disabled = true;
     }
-    let failed = 0;
-    for (const [index, source] of list.entries()) {
-      showProgress(index, list.length, source.name);
-      try {
-        if (!(await fetchOne(source.id))) failed++;
-      } catch {
-        failed++;
+    showProgress(0, list.length, t("fetching_feeds"));
+    try {
+      const response = await fetch("/fetch-all", { method: "POST" });
+      if (!response.ok) throw new Error(response.statusText);
+      await response.text();
+      showProgress(list.length, list.length, "");
+      reloadWith(t("fetched_feeds", { count: list.length }));
+    } catch (error) {
+      showProgress(list.length, list.length, "");
+      say(t("unable_fetch_feeds", { error: errorMessage(error) }));
+      for (const other of $$('[name="fetch-all"], [data-fetch]')) {
+        other.disabled = false;
       }
     }
-    showProgress(list.length, list.length, "");
-    const fetched = `${list.length} ${list.length === 1 ? "feed" : "feeds"}`;
-    reloadWith(
-      failed ? `Fetched ${fetched}, ${failed} failed` : `Fetched ${fetched}`,
-    );
   });
 }
 
@@ -241,9 +241,9 @@ document.addEventListener("click", async (event) => {
   button.textContent = "fetching…";
   try {
     const ok = await fetchOne(button.dataset.fetch);
-    reloadWith(ok ? "Fetched" : "Couldn't fetch this feed");
+    reloadWith(ok ? t("fetched") : t("unable_fetch_feed"));
   } catch (error) {
-    say(`Couldn't fetch: ${errorMessage(error)}`);
+    say(t("unable_fetch_feed", { error: errorMessage(error) }));
     button.textContent = label;
     button.disabled = false;
   }
@@ -254,9 +254,9 @@ for (const button of $$("[data-copy]")) {
   button.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(button.dataset.copy);
-      say("Copied");
+      say(t("copied"));
     } catch {
-      say("Couldn't copy. Select the text and copy it instead.");
+      say(t("unable_copy"));
     }
   });
 }
@@ -266,6 +266,8 @@ for (const button of $$("[data-copy]")) {
 const pane = $("#pane .pane-body");
 // Keep in step with the wide-screen media queries in styles.css.
 const wide = matchMedia("(width > 73.75rem)");
+let paneRequestId = 0;
+let paneController;
 
 const selectItem = (key) => {
   for (const item of $$(".item")) {
@@ -279,16 +281,24 @@ const selectItem = (key) => {
 
 const openItem = async (href, { push = true } = {}) => {
   const url = new URL(href, location.href);
+  const requestId = ++paneRequestId;
+  paneController?.abort();
+  paneController = new AbortController();
   try {
-    const response = await fetch(`/pane${url.search}`);
+    const response = await fetch(`/pane${url.search}`, {
+      signal: paneController.signal,
+    });
     if (!response.ok) throw new Error(response.statusText);
-    pane.innerHTML = await response.text();
+    const html = await response.text();
+    if (requestId !== paneRequestId) return;
+    pane.innerHTML = html;
     selectItem(url.searchParams.get("item"));
     if (push) history.pushState(null, "", url);
     document.body.classList.toggle("has-open", url.searchParams.has("item"));
     // Opening an item brings a hidden reading pane back.
     if (url.searchParams.has("item")) showReader();
-  } catch {
+  } catch (error) {
+    if (requestId !== paneRequestId || error?.name === "AbortError") return;
     location.assign(url);
   }
 };

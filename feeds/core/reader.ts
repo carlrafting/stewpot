@@ -631,7 +631,17 @@ export async function app(
         }
         const html = result.content
           .replace(styleMarker, articleCss)
-          .replace(marker, item.content ?? item.summary ?? "");
+          .replace(marker, () => {
+            const content = item.content ?? item.summary ?? "";
+            if (item.content_format !== "text") return content;
+            return content
+              .replaceAll("&", "&amp;")
+              .replaceAll("<", "&lt;")
+              .replaceAll(">", "&gt;")
+              .replaceAll('"', "&quot;")
+              .replaceAll("'", "&#39;")
+              .replace(/\r?\n/g, "<br>");
+          });
         const headers = new Headers(htmlContentType);
         headers.set("content-security-policy", articleContentSecurityPolicy);
         headers.set("referrer-policy", "no-referrer");
@@ -641,10 +651,18 @@ export async function app(
 
       if (url.pathname === "/" && isRead) {
         const data = await riverData(url);
+        const locale = resolveReaderLocale(request);
+        const translations = getTranslations(locale);
         return await page(
           "reader.html.vto",
           {
             ...data,
+            sourceEmptyTitle: data.current
+              ? translations.source_empty_title.replace(
+                "{host}",
+                data.current.hostname,
+              )
+              : undefined,
             page: "river",
             bodyClass: [
               data.sources.length ? "with-pane" : "",

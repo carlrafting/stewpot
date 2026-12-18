@@ -11,7 +11,7 @@
     <p class="none">{{ translations.no_sources_yet }}</p>
     {{ /if }}
     {{ for source of sources }}
-    <a href="/?source={{ encodeURIComponent(source.id) }}" data-source="{{ source.id }}"{{ if current && current.id === source.id }} aria-current="page"{{ /if }}{{ if source.state === "failed" }} class="failed"{{ /if }}><i class="sw sw-{{ source.swatch }}"></i><span class="name">{{ source.hostname }}</span><span class="c">{{ if source.state === "failed" }}failed{{ else }}{{ String(source.itemCount) }}{{ /if }}</span></a>
+    <a href="/?source={{ encodeURIComponent(source.id) }}" data-source="{{ source.id }}"{{ if current && current.id === source.id }} aria-current="page"{{ /if }}{{ if source.state === "failed" }} class="failed"{{ /if }}><i class="sw sw-{{ source.swatch }}"></i><span class="name">{{ source.hostname }}</span><span class="c">{{ if source.state === "failed" }}{{ translations.failed }}{{ else }}{{ String(source.itemCount) }}{{ /if }}</span></a>
     {{ /for }}
   </nav>
   <nav class="nav" aria-labelledby="nav-manage">
@@ -20,7 +20,7 @@
     <a href="/settings"{{ if page === "settings" }} aria-current="page"{{ /if }}>{{ translations.settings }}</a>
   </nav>
   <div class="foot">
-    {{ if lastFetchedAgo }}<span>fetched {{ lastFetchedAgo }}</span>{{ else if sources.length }}<span>not fetched yet</span>{{ else }}<span>no feeds yet</span>{{ /if }}
+    {{ if lastFetchedAgo }}<span>{{ translations.fetched }} {{ lastFetchedAgo }}</span>{{ else if sources.length }}<span>{{ translations.not_fetched_yet }}</span>{{ else }}<span>{{ translations.no_feeds_yet }}</span>{{ /if }}
     {{ if sources.length }}<span>{{ String(sources.length) }} {{ sources.length === 1 ? "feed" : "feeds" }} · opml <a href="/export.opml" download="subscriptions.opml" title="Export OPML" aria-label="Export OPML">↓</a> <button type="button" class="link" data-action="import" title="Import OPML" aria-label="Import OPML">↑</button></span>{{ /if }}
     <span>{{ name }} {{ version }}</span>
     <button type="button" class="link hide-side" data-toggle="side" title="Hide sidebar ([)">hide sidebar <kbd>[</kbd></button>

@@ -1,21 +1,21 @@
-<header class="top"><h1>Everything</h1></header>
+<header class="top"><h1>{{ translations.everything }}</h1></header>
 <div class="first-run">
   <div class="start">
-    <p class="kicker"><span class="boxes" aria-hidden="true"><i></i><i></i><i></i></span>nothing simmering yet</p>
-    <h2>Add your first feed</h2>
-    <p class="lede">Paste the address of a site or blog you follow. Stewpot finds its feed for you, so you don't need the exact RSS or Atom link.</p>
+    <p class="kicker"><span class="boxes" aria-hidden="true"><i></i><i></i><i></i></span>{{ translations.first_run_nothing }}</p>
+    <h2>{{ translations.first_run_title }}</h2>
+    <p class="lede">{{ translations.first_run_lede }}</p>
     {{ include "partials/add-form.html.vto" { id: "-first", label: "subscribe" } }}
-    <p class="hint">Works with RSS, Atom, RDF and JSON Feed.</p>
-    <h3 class="rule-label">Or bring your subscriptions</h3>
+    <p class="hint">{{ translations.first_run_hint }}</p>
+    <h3 class="rule-label">{{ translations.first_run_or }}</h3>
     <div class="drop" data-drop>
       <span aria-hidden="true">↥</span>
-      <p>drop an .opml file here, or <button type="button" class="link" data-action="import">choose a file</button></p>
-      <p class="small">exported from another reader</p>
+      <p>{{ translations.first_run_drop }} <button type="button" class="link" data-action="import">{{ translations.choose_file }}</button></p>
+      <p class="small">{{ translations.first_run_exported }}</p>
     </div>
   </div>
   <aside class="terminal">
-    <h3>From the terminal</h3>
-    <p>Everything here also works from the CLI, and both share the same data.</p>
+    <h3>{{ translations.first_run_terminal }}</h3>
+    <p>{{ translations.first_run_terminal_lede }}</p>
     <pre><code>$ feeds subscribe https://example.com
 $ feeds import subscriptions.opml
 $ feeds fetch</code></pre>

@@ -8,8 +8,8 @@
     <span class="sub">{{ if current }}{{ current.format }} · {{ String(current.itemCount) }} {{ current.itemCount === 1 ? "item" : "items" }}{{ else }}{{ String(itemTotal) }} {{ itemTotal === 1 ? "item" : "items" }} from {{ String(sources.length) }} {{ sources.length === 1 ? "source" : "sources" }}{{ /if }}</span>
     <div class="act">
       {{ if current }}
-      <a class="btn" href="{{ current.url }}" rel="noopener noreferrer" target="_blank">feed ↗</a>
-      <button type="button" class="btn primary" data-fetch="{{ current.id }}">↻ {{ current.state === "failed" ? "retry" : "fetch" }}</button>
+      <a class="btn" href="{{ current.url }}" rel="noopener noreferrer" target="_blank">{{ translations.feed_link }} ↗</a>
+      <button type="button" class="btn primary" data-fetch="{{ current.id }}">↻ {{ current.state === "failed" ? translations.retry : translations.fetch }}</button>
       {{ else }}
       <button type="button" class="btn primary" name="fetch-all">↻ fetch all</button>
       {{ /if }}
@@ -20,9 +20,9 @@
   <section class="callout bad" aria-labelledby="feed-error">
     <i class="dot" aria-hidden="true"></i>
     <div>
-      <h2 id="feed-error">This feed couldn't be fetched</h2>
-      <p>The last try, {{ current.failedAt }}, didn't work. The site may be down, or it may have moved its feed. Try again later, or subscribe to the site's home page and Stewpot will look for the feed again.</p>
-      <p class="mono">GET {{ current.url }}{{ if current.fetched }} · last good fetch {{ current.fetched }}{{ /if }}</p>
+      <h2 id="feed-error">{{ translations.fetch_failed_title }}</h2>
+      <p>{{ translations.fetch_failed_lede }}</p>
+      <p class="mono">GET {{ current.url }}{{ if current.fetched }} · {{ translations.last_good_fetch }} {{ current.fetched }}{{ /if }}</p>
     </div>
   </section>
   {{ /if }}
@@ -30,11 +30,11 @@
   <section class="callout empty">
     <div>
       {{ if current }}
-      <h2>{{ current.hostname }} hasn't posted yet</h2>
-      <p>{{ if current.state === "never" }}This feed hasn't been fetched yet. Fetch it to see its posts.{{ else }}The feed is valid but empty. New posts show up here and in Everything after the next fetch.{{ /if }}</p>
+      <h2>{{ sourceEmptyTitle }}</h2>
+      <p>{{ if current.state === "never" }}{{ translations.source_empty_never }}{{ else }}{{ translations.source_empty_valid }}{{ /if }}</p>
       {{ else }}
-      <h2>Nothing to read yet</h2>
-      <p>Your sources haven't been fetched yet, or have no posts. Fetch all to fill the river.</p>
+      <h2>{{ translations.nothing_to_read }}</h2>
+      <p>{{ translations.nothing_to_read_lede }}</p>
       {{ /if }}
     </div>
   </section>
@@ -50,7 +50,7 @@
   </section>
   {{ /for }}
   {{ if truncated }}
-  <p class="more">Showing the newest {{ shown }} of {{ String(itemTotal) }} items. Pick a source to see all of its items.</p>
+  <p class="more">{{ translations.showing_newest.replace("{shown}", String(shown)).replace("{total}", String(itemTotal)) }}</p>
   {{ /if }}
   {{ /if }}
 </main>
