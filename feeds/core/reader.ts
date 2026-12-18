@@ -54,11 +54,11 @@ const serveAsset = async (
   return response;
 };
 
-export async function app(
+export function app(
   feeds: FeedData[],
   store: FsStorage | KvStorage,
   auth?: ReaderAuth,
-): Promise<Deno.ServeDefaultExport> {
+): Deno.ServeDefaultExport {
   const templates = vento({
     includes: new UrlLoader(new URL("../templates/", import.meta.url)),
     autoescape: true,
