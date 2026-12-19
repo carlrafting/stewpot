@@ -103,3 +103,19 @@ Now we have to enable the new service file by running
 
 Last thing to do is to visit `https://feeds.localhost` in a browser. If that is
 successful you're all set!
+
+# Upgrading from the reader
+
+Settings → About checks JSR for a newer version and offers an upgrade button. It
+runs this install command (the same install as `feeds upgrade`):
+
+```sh
+deno install -RWNE -g -r -f --min-dep-age=0 --allow-run jsr:@stewpot/feeds@<version>/cli
+```
+
+The `-RWNE` flags grant the installed CLI read, write, network, and environment
+permissions; `--allow-run` lets the reader run the installer itself. The running
+reader keeps serving the old version and shows a restart banner. Stop it with
+Ctrl+C and run `feeds reader` again to switch.
+
+From a local checkout, upgrades are off; pull and restart instead.

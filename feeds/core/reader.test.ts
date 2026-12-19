@@ -933,3 +933,72 @@ Deno.test("reader settings show a banner for development builds", async () => {
   assertEquals(installed.html.includes("Development build."), false);
   assertStringIncludes(installed.html, 'data-copy="feeds upgrade"');
 });
+
+Deno.test("reader upgrade routes check, guard and install", async () => {
+  const { ReaderUpgrader } = await import("./upgrade.ts");
+  const runs: string[][] = [];
+  const upgrader = new ReaderUpgrader({
+    name: "@stewpot/feeds",
+    version: "0.16.3",
+    fetchLatest: () => Promise.resolve("0.17.0"),
+    run: (args) => {
+      runs.push(args);
+      return Promise.resolve({ success: true, stderr: "" });
+    },
+  });
+  const handler = await app(
+    [],
+    new FsStorage("unused"),
+    undefined,
+    {},
+    upgrader,
+  );
+
+  const settings = await get(handler, "/settings");
+  assertStringIncludes(settings.html, "Checking for updates…");
+
+  const status = await get(handler, "/upgrade?check=1");
+  assertEquals(JSON.parse(status.html).available, true);
+
+  const form = await handler.fetch(
+    new Request("http://localhost/upgrade", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "",
+    }),
+    handlerInfo,
+  );
+  assertEquals(form.status, 415);
+  await form.body?.cancel();
+  assertEquals(runs.length, 0);
+
+  const install = await handler.fetch(
+    new Request("http://localhost/upgrade", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    }),
+    handlerInfo,
+  );
+  assertEquals(install.status, 200);
+  assertEquals((await install.json()).installed, "0.17.0");
+  assertEquals(runs.length, 1);
+
+  const after = await get(handler, "/settings");
+  assertStringIncludes(after.html, "Upgraded to <span data-installed>0.17.0");
+  assertEquals(
+    after.html.includes('data-restart-banner role="status" hidden'),
+    false,
+  );
+
+  const repeat = await handler.fetch(
+    new Request("http://localhost/upgrade", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    }),
+    handlerInfo,
+  );
+  assertEquals(repeat.status, 409);
+  await repeat.body?.cancel();
+});

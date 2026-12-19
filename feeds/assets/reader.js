@@ -466,3 +466,75 @@ if (grip) {
     describeWidth();
   });
 }
+
+// Settings: check for and install upgrades.
+const upgradeRow = $("[data-upgrade]");
+if (upgradeRow) {
+  const note = $(".upgrade-note", upgradeRow);
+  const checkButton = $("[data-upgrade-check]", upgradeRow);
+  const installButton = $("[data-upgrade-install]", upgradeRow);
+  const banner = $("[data-restart-banner]");
+  const current = upgradeRow.dataset.current;
+
+  const render = (status) => {
+    installButton.hidden = !status.available || Boolean(status.installed);
+    installButton.textContent = `↑ upgrade to ${status.latest}`;
+    installButton.disabled = status.busy;
+    if (status.installed) {
+      if (banner) {
+        $("[data-installed]", banner).textContent = status.installed;
+        banner.hidden = false;
+      }
+      note.textContent =
+        `Installed ${status.installed}. Restart the reader to switch.`;
+    } else if (status.error) {
+      note.textContent = status.error;
+    } else if (status.available) {
+      note.textContent =
+        `${status.latest} is available. The reader installs it, then you restart it to switch.`;
+    } else if (status.latest) {
+      note.textContent = `You're on the latest version, ${current}.`;
+    }
+  };
+
+  const check = async (force) => {
+    checkButton.disabled = true;
+    try {
+      const response = await fetch(`/upgrade${force ? "?check=1" : ""}`);
+      render(await response.json());
+    } catch (error) {
+      note.textContent = `Couldn't check for updates: ${errorMessage(error)}`;
+    } finally {
+      checkButton.disabled = false;
+    }
+  };
+
+  checkButton.addEventListener("click", () => check(true));
+  installButton.addEventListener("click", async () => {
+    installButton.disabled = true;
+    checkButton.disabled = true;
+    note.textContent = "Upgrading… this takes a few seconds.";
+    try {
+      const response = await fetch("/upgrade", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      const status = await response.json();
+      render(status);
+    } catch (error) {
+      note.textContent = `Couldn't upgrade: ${errorMessage(error)}`;
+      installButton.disabled = false;
+    } finally {
+      checkButton.disabled = false;
+    }
+  });
+
+  if (
+    !upgradeRow.querySelector(".upgrade-note").textContent.startsWith(
+      "Installed",
+    )
+  ) {
+    check(false);
+  }
+}

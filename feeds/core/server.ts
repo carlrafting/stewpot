@@ -5,6 +5,8 @@ import type { FsStorage, KvStorage } from "./storage.ts";
 import type { Configuration } from "./config.ts";
 import app from "./reader.ts";
 import type { ReaderAuth, ReaderInfo } from "./reader.ts";
+import { ReaderUpgrader } from "./upgrade.ts";
+import denoConfig from "../deno.json" with { type: "json" };
 
 export async function createServer(
   config: Configuration,
@@ -43,7 +45,11 @@ export async function createServer(
     storage: config?.storage?.type ?? "fs",
     root: root ? displayPath(root) : undefined,
   };
-  const handler = await app(feeds, store, auth, info);
+  const upgrader = info.development ? undefined : new ReaderUpgrader({
+    name: denoConfig.name,
+    version: denoConfig.version,
+  });
+  const handler = await app(feeds, store, auth, info, upgrader);
   const serveOptions: Deno.ServeTcpOptions = {
     hostname,
     port,

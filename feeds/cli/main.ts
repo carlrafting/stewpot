@@ -43,7 +43,11 @@ import {
   type ParsedArguments,
   resolvePath,
 } from "@stewpot/cli";
-import { compareVersions, createUpgradeArgs } from "./upgrade.ts";
+import {
+  compareVersions,
+  createUpgradeArgs,
+  fetchLatestVersion,
+} from "./upgrade.ts";
 
 export type { CLIDeps, Command, Input, Options, ParsedArguments };
 export type { Configuration, Storage };
@@ -620,29 +624,6 @@ variables for HTTP Basic authentication.`,
   },
 };
 
-async function fetchLatestVersion(): Promise<string> {
-  const url = new URL(`https://jsr.io/${pkg.name}/meta.json`);
-  url.searchParams.set("_", Date.now().toString());
-  const response = await globalThis.fetch(url, {
-    cache: "no-store",
-    headers: { "cache-control": "no-cache" },
-  });
-  if (!response.ok) {
-    throw new Error(
-      `JSR returned ${response.status} ${response.statusText} while checking for updates`,
-    );
-  }
-
-  const metadata: unknown = await response.json();
-  if (
-    typeof metadata !== "object" || metadata === null ||
-    !("latest" in metadata) || typeof metadata.latest !== "string"
-  ) {
-    throw new Error("JSR returned invalid package metadata");
-  }
-  return metadata.latest;
-}
-
 const upgrade: Command = {
   name: "upgrade",
   description: "upgrade cli to latest version",
@@ -660,7 +641,7 @@ Reinstall the latest published version of @stewpot/feeds from JSR.`,
     }
     let latestVersion: string;
     try {
-      latestVersion = await fetchLatestVersion();
+      latestVersion = await fetchLatestVersion(pkg.name);
     } catch (error) {
       console.error(
         colors.red("error"),
