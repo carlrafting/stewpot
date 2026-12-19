@@ -940,7 +940,6 @@ Deno.test("reader upgrade routes check, guard and install", async () => {
   const upgrader = new ReaderUpgrader({
     name: "@stewpot/feeds",
     version: "0.16.3",
-    mode: "manual",
     fetchLatest: () => Promise.resolve("0.17.0"),
     run: (args) => {
       runs.push(args);
@@ -956,7 +955,6 @@ Deno.test("reader upgrade routes check, guard and install", async () => {
   );
 
   const settings = await get(handler, "/settings");
-  assertStringIncludes(settings.html, 'data-mode="manual"');
   assertStringIncludes(settings.html, "Checking for updates…");
 
   const status = await get(handler, "/upgrade?check=1");

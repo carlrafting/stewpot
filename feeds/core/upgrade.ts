@@ -18,12 +18,8 @@ import {
   fetchLatestVersion,
 } from "../cli/upgrade.ts";
 
-/** How the reader was started; decides what happens after an upgrade. */
-export type LaunchMode = "service" | "manual" | "development";
-
 /** What the reader knows about upgrades, as sent to the settings page. */
 export interface UpgradeStatus {
-  mode: LaunchMode;
   /** the running version */
   current: string;
   /** latest version on JSR, once checked */
@@ -58,13 +54,10 @@ export interface InstallResult {
 export interface ReaderUpgraderOptions {
   name: string;
   version: string;
-  mode: LaunchMode;
   /** asks JSR for the latest version */
   fetchLatest?: (name: string) => Promise<string>;
   /** runs `deno` with the given arguments */
   run?: (args: string[]) => Promise<InstallResult>;
-  /** called after a successful install, e.g. to exit as a service */
-  onInstalled?: (version: string) => void;
   /** how long a check stays fresh, in milliseconds */
   maxAge?: number;
 }
@@ -81,33 +74,9 @@ const runDeno = async (args: string[]): Promise<InstallResult> => {
   };
 };
 
-/**
- * Decides the launch mode. `development` when running from a checkout;
- * `service` under systemd (it sets INVOCATION_ID) or when STEWPOT_SERVICE=1
- * says another service manager restarts the reader; otherwise `manual`.
- */
-export function detectLaunchMode(
-  development: boolean,
-  env: (name: string) => string | undefined = safeEnv,
-): LaunchMode {
-  if (development) return "development";
-  if (env("STEWPOT_SERVICE") === "1" || env("INVOCATION_ID")) return "service";
-  return "manual";
-}
-
-function safeEnv(name: string): string | undefined {
-  try {
-    return Deno.env.get(name);
-  } catch {
-    return undefined;
-  }
-}
-
 /** Checks for and installs reader upgrades; one install at a time. */
 export class ReaderUpgrader {
-  #options: Required<Omit<ReaderUpgraderOptions, "onInstalled">> & {
-    onInstalled?: (version: string) => void;
-  };
+  #options: Required<ReaderUpgraderOptions>;
   #latest?: string;
   #checkedAt?: Date;
   #installed?: string;
@@ -125,9 +94,8 @@ export class ReaderUpgrader {
 
   /** Current status, without asking JSR. */
   status(): UpgradeStatus {
-    const { mode, version } = this.#options;
+    const { version } = this.#options;
     return {
-      mode,
       current: version,
       latest: this.#latest,
       checkedAt: this.#checkedAt?.toISOString(),
@@ -150,7 +118,6 @@ export class ReaderUpgrader {
 
   /** Asks JSR for the latest version, unless a recent answer is known. */
   async check(force = false): Promise<UpgradeStatus> {
-    if (this.#options.mode === "development") return this.status();
     const fresh = this.#checkedAt &&
       Date.now() - this.#checkedAt.getTime() < this.#options.maxAge;
     if (force || !fresh) {
@@ -169,12 +136,6 @@ export class ReaderUpgrader {
 
   /** Installs the latest version. Throws {@linkcode UpgradeError}. */
   async install(): Promise<UpgradeStatus> {
-    if (this.#options.mode === "development") {
-      throw new UpgradeError(
-        "Upgrades are off for development builds: pull and restart instead",
-        409,
-      );
-    }
     if (this.#busy) {
       throw new UpgradeError("An upgrade is already running", 409);
     }
@@ -211,7 +172,6 @@ export class ReaderUpgrader {
       }
       this.#installed = version;
       this.#error = undefined;
-      this.#options.onInstalled?.(version);
       return this.status();
     } catch (error) {
       if (error instanceof UpgradeError) this.#error = error.message;

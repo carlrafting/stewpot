@@ -61,10 +61,10 @@
           <p><strong>{{ translations.development_build }}</strong> <code>{{ info.development.from }}</code>. {{ translations.development_description }}</p>
         </div>
         {{ /if }}
-        <div class="banner restart" data-restart-banner role="status"{{ if !(upgrade && upgrade.installed && upgrade.mode === "manual") }} hidden{{ /if }}>
+        <div class="banner restart" data-restart-banner role="status"{{ if !(upgrade && upgrade.installed) }} hidden{{ /if }}>
           <p><strong>Upgraded to <span data-installed>{{ upgrade && upgrade.installed }}</span>.</strong> This reader is still running {{ version }}. Stop it with Ctrl+C and run <code>feeds reader</code> again to switch. <button type="button" class="link" data-copy="feeds reader">copy command</button></p>
         </div>
-        <div class="panel{{ if info.development || (upgrade && upgrade.installed && upgrade.mode === "manual") }} has-banner{{ /if }}">
+        <div class="panel{{ if info.development || (upgrade && upgrade.installed) }} has-banner{{ /if }}">
           <div class="setting">
             <div><h3>{{ name }} {{ version }}{{ if info.development }}-dev{{ /if }}</h3><p>{{ if info.development }}Version from your working copy's deno.json. {{ /if }}<a href="https://jsr.io/{{ name }}">JSR package</a> · <a href="https://github.com/carlrafting/stewpot">GitHub repository</a></p></div>
           </div>
@@ -74,10 +74,10 @@
             {{ if info.development }}<button type="button" class="btn" disabled>{{ translations.upgrading_unavailable }}</button>{{ else }}<span class="copy"><code class="val">feeds upgrade</code><button type="button" class="btn" data-copy="feeds upgrade">{{ translations.copy }}</button></span>{{ /if }}
           </div>
           {{ else }}
-          <div class="setting" data-upgrade data-mode="{{ upgrade.mode }}" data-current="{{ upgrade.current }}">
+          <div class="setting" data-upgrade data-current="{{ upgrade.current }}">
             <div>
               <h3>Upgrades</h3>
-              <p class="upgrade-note" aria-live="polite">{{ if upgrade.installed }}{{ upgrade.mode === "service" ? `Installed ${upgrade.installed}. Restarting…` : `Installed ${upgrade.installed}. Restart the reader to switch.` }}{{ else }}Checking for updates…{{ /if }}</p>
+              <p class="upgrade-note" aria-live="polite">{{ if upgrade.installed }}Installed {{ upgrade.installed }}. Restart the reader to switch.{{ else }}Checking for updates…{{ /if }}</p>
             </div>
             <span class="copy">
               <button type="button" class="btn" data-upgrade-check>check now</button>

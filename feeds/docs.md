@@ -114,13 +114,8 @@ deno install -RWNE -g -r -f --min-dep-age=0 --allow-run jsr:@stewpot/feeds@<vers
 ```
 
 The `-RWNE` flags grant the installed CLI read, write, network, and environment
-permissions; `--allow-run` lets the reader run the installer itself. What happens
-next depends on how the reader runs:
+permissions; `--allow-run` lets the reader run the installer itself. The running
+reader keeps serving the old version and shows a restart banner. Stop it with
+Ctrl+C and run `feeds reader` again to switch.
 
-- **As a service**: the reader exits after installing and the service manager
-  starts the new version. systemd is detected through its `INVOCATION_ID`
-  variable; use `Restart=always` as in the unit above. For another service
-  manager that restarts the reader, set `STEWPOT_SERVICE=1`.
-- **Started by hand**: the running reader keeps serving the old version and
-  shows a banner. Stop it with Ctrl+C and run `feeds reader` again to switch.
-- **From a local checkout**: upgrades are off; pull and restart instead.
+From a local checkout, upgrades are off; pull and restart instead.
