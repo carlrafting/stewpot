@@ -29,8 +29,7 @@ export type ReaderTranslations = {
   subscribing: string;
   confirm_discovered: string;
   unable_subscribe: string;
-  fetching_feeds: string;
-  unable_fetch_feeds: string;
+  fetch_all_done: string;
   unable_fetch_feed: string;
   importing: string;
   unable_import: string;
@@ -68,7 +67,6 @@ export type ReaderTranslations = {
   unable_save_theme: string;
   unable_copy: string;
   copied: string;
-  fetched_feeds: string;
   first_run_nothing: string;
   first_run_title: string;
   first_run_lede: string;

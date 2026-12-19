@@ -314,6 +314,7 @@ Deno.test("reader fetch route fetches a single feed", async () => {
   try {
     const store = new FsStorage(join(directory, "feeds.json"));
     await store.saveFeeds(feeds);
+    const loadItems = spy(store, "loadItems");
     const handler = await app(feeds, store);
     const requested: string[] = [];
     using _ = stubFeedFetch((href) => {
@@ -335,6 +336,10 @@ Deno.test("reader fetch route fetches a single feed", async () => {
     assertStringIncludes(fragment, 'data-feed-id="feed-b"');
     assertStringIncludes(fragment, '<a href="/?source=feed-b">example.com</a>');
     assertEquals(fragment.includes('data-feed-id="feed-a"'), false);
+    assertEquals(
+      loadItems.calls.map((call) => call.args[0]),
+      ["feed-b"],
+    );
     assertEquals(requested.length > 0, true);
     assertEquals(requested.every((url) => url.includes("/b.xml")), true);
     assertEquals((await store.loadItems("feed-b")).length > 0, true);

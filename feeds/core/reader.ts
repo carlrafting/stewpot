@@ -21,8 +21,6 @@ import {
   type FetchState,
   groupByDay,
   itemKey,
-  type ItemText,
-  itemText,
   type ItemView,
   parseDate,
   parseItemKey,
@@ -33,6 +31,7 @@ import {
   toItemView,
   toSourceView,
 } from "./view.ts";
+import { TextCache } from "./text-cache.ts";
 
 export interface ReaderAuth {
   username: string;
@@ -176,39 +175,33 @@ export async function app(
   // Plain text of each item, kept between requests: turning feed HTML into
   // text is the slow part of a snapshot. Items are still loaded on every
   // request, since another process (`feeds fetch`) can write them. Each
-  // snapshot keeps only the items it saw, so removed items drop out.
-  interface CachedText {
-    summary?: string | null;
-    content?: string | null;
-    text: ItemText;
-  }
-  let texts = new Map<string, CachedText>();
+  // feed snapshot keeps only the items it saw, so removed items drop out.
+  const texts = new TextCache();
 
-  const snapshot = async (now = new Date()): Promise<Snapshot> => {
-    const previous = texts;
-    const seen = new Map<string, CachedText>();
+  const snapshot = async (
+    now = new Date(),
+    only?: FeedData[],
+  ): Promise<Snapshot> => {
+    const ids = only && new Set(only.map((feed) => feed.id));
+    const selected = feeds
+      .map((feed, index) => ({ feed, index }))
+      .filter(({ feed }) => !ids || ids.has(feed.id));
+    if (!ids) texts.retainFeeds(new Set(feeds.map((feed) => feed.id)));
+    const selectedFeeds = selected.map(({ feed, index }) => ({
+      feed,
+      index,
+      cache: texts.begin(feed.id),
+    }));
     const items: Snapshot["items"] = new Map();
     const sources: SourceView[] = [];
     const views: ItemView[] = [];
-    for (const [index, feed] of feeds.entries()) {
+    for (const { feed, index, cache } of selectedFeeds) {
       const swatch = swatches[index % swatches.length];
       const feedViews: ItemView[] = [];
       for (const item of await store.loadItems(feed.id)) {
         // Items keep the feed they were loaded for, even if stored without it.
         const key = itemKey({ feed: feed.id, id: item.id });
-        let cached = previous.get(key);
-        if (
-          !cached || cached.summary !== item.summary ||
-          cached.content !== item.content
-        ) {
-          cached = {
-            summary: item.summary,
-            content: item.content,
-            text: itemText(item),
-          };
-        }
-        seen.set(key, cached);
-        const view = toItemView(item, feed, swatch, now, cached.text);
+        const view = toItemView(item, feed, swatch, now, cache.text(item));
         view.key = key;
         items.set(key, { item, feed, view });
         feedViews.push(view);
@@ -217,8 +210,8 @@ export async function app(
       sources.push(
         toSourceView(feed, index, feedViews, fetchStates.get(feed.id), now),
       );
+      cache.commit();
     }
-    texts = seen;
     return { sources, items, views };
   };
 
@@ -241,7 +234,7 @@ export async function app(
     only?: FeedData[],
     locale: ReaderLocale = "en",
   ) => {
-    const { sources } = await snapshot();
+    const { sources } = await snapshot(new Date(), only);
     const ids = only && new Set(only.map((feed) => feed.id));
     return (await templates.run("partials/source-cards.html.vto", {
       sources: ids ? sources.filter((source) => ids.has(source.id)) : sources,
