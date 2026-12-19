@@ -10,10 +10,12 @@
             <div><h3 id="language-label">{{ translations.language }}</h3><p>{{ translations.save_language_description }}</p></div>
             <form action="/locale" method="post">
               <label class="visually-hidden" for="locale">{{ translations.language }}</label>
-              <select id="locale" name="locale">
-                <option value="en"{{ if isEnglish }} selected{{ /if }}>English</option>
-                <option value="sv"{{ if isSwedish }} selected{{ /if }}>Svenska</option>
-              </select>
+              <span class="locale-select">
+                <select id="locale" name="locale">
+                  <option value="en"{{ if isEnglish }} selected{{ /if }}>English</option>
+                  <option value="sv"{{ if isSwedish }} selected{{ /if }}>Svenska</option>
+                </select>
+              </span>
               <button type="submit" class="btn">{{ translations.save_language }}</button>
             </form>
           </div>

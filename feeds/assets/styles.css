@@ -29,7 +29,8 @@
   }
 
   button,
-  input {
+  input,
+  select {
     font: inherit;
     color: inherit;
   }
@@ -1238,6 +1239,45 @@
       flex: none;
       align-items: center;
       gap: 0.5rem;
+    }
+
+    & form {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    & .locale-select {
+      display: grid;
+      align-items: center;
+
+      &::after {
+        content: "";
+        grid-area: 1 / 1;
+        justify-self: end;
+        inline-size: 0.5rem;
+        block-size: 0.3125rem;
+        margin-inline-end: 0.625rem;
+        background: currentColor;
+        clip-path: polygon(0 0, 100% 0, 50% 100%);
+        pointer-events: none;
+      }
+    }
+
+    & select {
+      appearance: none;
+      grid-area: 1 / 1;
+      inline-size: 8rem;
+      padding-block: 0.4em;
+      padding-inline: 0.8em 2em;
+      border: 1.5px solid var(--ink);
+      border-radius: var(--radius);
+      background: transparent;
+      font-family: var(--mono);
+      font-size: 0.78125rem;
+      line-height: 1.4;
+      cursor: pointer;
     }
   }
 
