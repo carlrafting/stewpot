@@ -49,7 +49,6 @@ export async function createServer(
     name: denoConfig.name,
     version: denoConfig.version,
   });
-  let shutdown: () => Promise<void>;
   const handler = await app(feeds, store, auth, info, upgrader);
   const serveOptions: Deno.ServeTcpOptions = {
     hostname,
@@ -66,7 +65,7 @@ export async function createServer(
   // } as Deno.ServeTcpOptions;
 
   const server = Deno.serve(serveOptions, handler.fetch);
-  shutdown = async () => {
+  const shutdown = async () => {
     console.log(cyan("info"), "shutting down reader...");
     controller.abort();
     await server.shutdown();
