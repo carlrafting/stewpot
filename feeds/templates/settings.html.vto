@@ -1,0 +1,89 @@
+{{ layout "layout.html.vto" }}
+<main id="main" class="settings" tabindex="-1">
+  <header class="top"><h1>{{ translations.settings }}</h1><span class="sub">{{ translations.saved_automatically }}</span></header>
+  <div class="settings-layout">
+    <div class="sections">
+      <section id="appearance" aria-labelledby="h-appearance">
+        <h2 id="h-appearance" class="section-label">{{ translations.appearance }}</h2>
+        <div class="panel">
+          <div class="setting">
+            <div><h3 id="language-label">{{ translations.language }}</h3><p>{{ translations.save_language_description }}</p></div>
+            <form action="/locale" method="post">
+              <label class="visually-hidden" for="locale">{{ translations.language }}</label>
+              <select id="locale" name="locale">
+                <option value="en"{{ if isEnglish }} selected{{ /if }}>English</option>
+                <option value="sv"{{ if isSwedish }} selected{{ /if }}>Svenska</option>
+              </select>
+              <button type="submit" class="btn">{{ translations.save_language }}</button>
+            </form>
+          </div>
+          <div class="setting">
+            <div><h3 id="theme-label">{{ translations.theme }}</h3><p>{{ translations.theme_description }}</p></div>
+            <div class="seg" role="radiogroup" aria-labelledby="theme-label" data-theme-picker>
+              <label><input type="radio" name="theme" value="auto" checked><span>auto</span></label>
+              <label><input type="radio" name="theme" value="light"><span>light</span></label>
+              <label><input type="radio" name="theme" value="dark"><span>dark</span></label>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="server" aria-labelledby="h-server">
+        <h2 id="h-server" class="section-label">{{ translations.server }} <span>· {{ translations.server_description }}</span></h2>
+        <div class="panel">
+          {{ if info.address }}
+          <div class="setting">
+            <div><h3>{{ translations.address }}</h3><p>{{ info.loopback ? translations.address_loopback : translations.address_network }} Change with --hostname / --port.</p></div>
+            <code class="val">{{ info.address }}</code>
+          </div>
+          {{ /if }}
+          <div class="setting">
+            <div><h3>{{ translations.password }}</h3><p>{{ translations.password_description }}</p></div>
+            <code class="val">{{ info.auth ? "on · basic auth" : "off · loopback" }}</code>
+          </div>
+          {{ if info.storage }}
+          <div class="setting">
+            <div><h3>{{ translations.storage }}</h3><p>{{ translations.storage_description }}</p></div>
+            <code class="val">{{ info.storage }}</code>
+          </div>
+          {{ /if }}
+          {{ if info.root }}
+          <div class="setting">
+            <div><h3>{{ translations.data_folder }}</h3><p>{{ translations.data_folder_description }}</p></div>
+            <code class="val">{{ info.root }}</code>
+          </div>
+          {{ /if }}
+        </div>
+      </section>
+      <section id="about" aria-labelledby="h-about">
+        <h2 id="h-about" class="section-label">{{ translations.about }}</h2>
+        {{ if info.development }}
+        <div class="banner dev" role="note">
+          <p><strong>{{ translations.development_build }}</strong> <code>{{ info.development.from }}</code>. {{ translations.development_description }}</p>
+        </div>
+        {{ /if }}
+        <div class="panel{{ if info.development }} has-banner{{ /if }}">
+          <div class="setting">
+            <div><h3>{{ name }} {{ version }}{{ if info.development }}-dev{{ /if }}</h3><p>{{ if info.development }}Version from your working copy's deno.json. {{ /if }}<a href="https://jsr.io/{{ name }}">JSR package</a> · <a href="https://github.com/carlrafting/stewpot">GitHub repository</a></p></div>
+          </div>
+          {{ if info.development }}
+          <div class="setting">
+            <div><h3>{{ translations.upgrading }}</h3><p>{{ translations.upgrading_pull }}</p></div>
+            <button type="button" class="btn" disabled>{{ translations.upgrading_unavailable }}</button>
+          </div>
+          {{ else }}
+          <div class="setting">
+            <div><h3>{{ translations.upgrading }}</h3><p>{{ translations.upgrading_terminal }}</p></div>
+            <span class="copy"><code class="val">feeds upgrade</code><button type="button" class="btn" data-copy="feeds upgrade">{{ translations.copy }}</button></span>
+          </div>
+          {{ /if }}
+        </div>
+      </section>
+    </div>
+    <nav class="toc" aria-label="{{ translations.sections }}">
+      <a href="#appearance">{{ translations.appearance }}</a>
+      <a href="#server">{{ translations.server }}</a>
+      <a href="#about">{{ translations.about }}</a>
+    </nav>
+  </div>
+</main>
+{{ /layout }}

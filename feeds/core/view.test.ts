@@ -1,0 +1,124 @@
+import { assertEquals } from "@std/assert";
+import {
+  dayLabel,
+  groupByDay,
+  htmlToText,
+  parseItemKey,
+  shortDate,
+  sortNewestFirst,
+  sparkline,
+  timeAgo,
+  toItemView,
+  toSourceView,
+} from "./view.ts";
+import type { FeedData, FeedItem } from "./main.ts";
+
+const now = new Date(2026, 11, 15, 21, 0);
+const feed: FeedData = {
+  id: "feed-1",
+  url: "https://kettle.dev/feed.xml",
+  format: "atom",
+};
+const item = (overrides: Partial<FeedItem> = {}): FeedItem => ({
+  id: "item-1",
+  feed: "feed-1",
+  title: "Streaming responses",
+  url: "https://kettle.dev/streaming",
+  published: new Date(2026, 11, 15, 20, 41).toISOString(),
+  content: "<p>Most of the time you don&rsquo;t need a <em>library</em>.</p>",
+  ...overrides,
+});
+
+Deno.test("htmlToText strips tags and decodes entities", () => {
+  assertEquals(
+    htmlToText("<p>One&nbsp;<b>two</b></p><p>three &amp; &#x34;</p>"),
+    "One two three & 4",
+  );
+  assertEquals(htmlToText("<style>p{}</style>hi<script>x()</script>"), "hi");
+  assertEquals(htmlToText(null), "");
+});
+
+Deno.test("day labels and short dates read naturally", () => {
+  assertEquals(dayLabel(new Date(2026, 11, 15, 8), now), "Today · Tue 15 Dec");
+  assertEquals(
+    dayLabel(new Date(2026, 11, 14, 23), now),
+    "Yesterday · Mon 14 Dec",
+  );
+  assertEquals(dayLabel(new Date(2025, 0, 2), now), "Thu 2 Jan 2025");
+  assertEquals(dayLabel(undefined, now), "Undated");
+  assertEquals(shortDate(new Date(2026, 11, 15, 9, 30), now), "09:30");
+  assertEquals(shortDate(new Date(2026, 11, 13), now), "sun");
+  assertEquals(shortDate(new Date(2026, 11, 3), now), "3 dec");
+  assertEquals(timeAgo(new Date(now.getTime() - 4 * 60_000), now), "4 min ago");
+});
+
+Deno.test("toItemView builds titles, summaries and reading time", () => {
+  const view = toItemView(item(), feed, "yellow", now);
+  assertEquals(view.key, "feed-1/item-1");
+  assertEquals(view.hostname, "kettle.dev");
+  assertEquals(view.time, "20:41");
+  assertEquals(view.summary, "Most of the time you don’t need a library.");
+  assertEquals(view.minutes, 1);
+  const untitled = toItemView(item({ title: null }), feed, "yellow", now);
+  assertEquals(untitled.title, "Most of the time you don’t need a library.");
+});
+
+Deno.test("items sort newest first and group by day", () => {
+  const views = [
+    item({ id: "a", published: new Date(2026, 11, 14, 10).toISOString() }),
+    item({ id: "b", published: undefined }),
+    item({ id: "c", published: new Date(2026, 11, 15, 10).toISOString() }),
+  ].map((entry) => toItemView(entry, feed, "ink", now));
+  const groups = groupByDay(sortNewestFirst(views), now);
+  assertEquals(groups.map((group) => group.label), [
+    "Today · Tue 15 Dec",
+    "Yesterday · Mon 14 Dec",
+    "Undated",
+  ]);
+});
+
+Deno.test("parseItemKey splits on the first slash only", () => {
+  assertEquals(parseItemKey("feed-1/https://a.b/c"), {
+    feed: "feed-1",
+    id: "https://a.b/c",
+  });
+  assertEquals(parseItemKey("nope"), undefined);
+  assertEquals(parseItemKey(null), undefined);
+});
+
+Deno.test("sparkline counts posts per week, scaled", () => {
+  const views = [0, 1, 1, 15].map((daysAgo) =>
+    toItemView(
+      item({
+        published: new Date(now.getTime() - daysAgo * 86_400_000)
+          .toISOString(),
+      }),
+      feed,
+      "ink",
+      now,
+    )
+  );
+  assertEquals(sparkline(views, 4, now), [0, 33, 0, 100]);
+});
+
+Deno.test("toSourceView reports fetch state", () => {
+  const failed = toSourceView(feed, 0, [], {
+    status: "failed",
+    at: now,
+  }, now);
+  assertEquals(failed.state, "failed");
+  const never = toSourceView(feed, 1, [], undefined, now);
+  assertEquals(never.state, "never");
+  assertEquals(never.swatch, "yellow");
+});
+
+Deno.test("toItemView uses text worked out beforehand", () => {
+  const entry = item({ title: "", summary: "<p>ignored</p>" });
+  const view = toItemView(entry, feed, "ink", now, {
+    text: "given text",
+    words: 460,
+  });
+  assertEquals(view.title, "given text");
+  assertEquals(view.summary, "given text");
+  assertEquals(view.minutes, 2);
+});

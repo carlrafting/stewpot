@@ -1,6 +1,6 @@
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { join } from "@std/path/join";
-import { stub } from "@std/testing/mock";
+import { spy, stub } from "@std/testing/mock";
 import { FsStorage } from "./storage.ts";
 import type { FeedData } from "./main.ts";
 import app from "./reader.ts";
@@ -76,23 +76,25 @@ Deno.test("reader renders feeds and escapes feed content", async () => {
       html,
       `<title>${denoConfig.name} - v${denoConfig.version}</title>`,
     );
-    assertStringIncludes(html, "<h3>example.com</h3>");
+    assertStringIncludes(html, '<span class="name">example.com</span>');
     assertStringIncludes(html, 'href="/styles.css"');
     assertStringIncludes(html, 'src="/reader.js"');
+    assertStringIncludes(html, 'src="/theme.js"');
     assertStringIncludes(html, 'name="fetch-all"');
-    assertStringIncludes(html, 'id="toggle-theme-template"');
-    assertStringIncludes(html, 'id="toggle-details-template"');
-    assertStringIncludes(html, 'id="fetch-items-template"');
-    assertStringIncludes(html, 'for="feed-1"');
-    assertStringIncludes(html, "https://example.com/article");
+    assertStringIncludes(html, 'data-source="feed-1"');
+    assertStringIncludes(html, "/?item=feed-1%2Fitem-1");
     assertStringIncludes(html, "&lt;script&gt;unsafe&lt;/script&gt;");
     assertEquals(html.includes("<script>unsafe</script>"), false);
+    assertStringIncludes(
+      response.headers.get("content-security-policy") ?? "",
+      "script-src 'self'",
+    );
   } finally {
     await Deno.remove(directory, { recursive: true });
   }
 });
 
-Deno.test("reader localizes from Accept-Language and persists language selection", async () => {
+Deno.test("reader localizes the redesigned interface", async () => {
   const handler = await app([], new FsStorage("unused"));
   const swedish = await handler.fetch(
     new Request("http://localhost/", {
@@ -100,12 +102,12 @@ Deno.test("reader localizes from Accept-Language and persists language selection
     }),
     handlerInfo,
   );
-  const swedishHtml = await swedish.text();
-  assertStringIncludes(swedishHtml, '<html lang="sv"');
-  assertStringIncludes(swedishHtml, '<h1 class="tac">Flödeskällor</h1>');
-  assertStringIncludes(swedishHtml, "Prenumerera");
-  assertStringIncludes(swedishHtml, '<option value="sv" selected>');
-  assertEquals(swedishHtml.includes("data-messages="), false);
+  const html = await swedish.text();
+
+  assertStringIncludes(html, '<html lang="sv"');
+  assertStringIncludes(html, "Allt");
+  assertStringIncludes(html, "Källor");
+  assertStringIncludes(html, "Inställningar");
   assertStringIncludes(swedish.headers.get("vary") ?? "", "Cookie");
 
   const messages = await handler.fetch(
@@ -114,10 +116,9 @@ Deno.test("reader localizes from Accept-Language and persists language selection
   );
   assertEquals(messages.status, 200);
   assertEquals(
-    messages.headers.get("content-type"),
-    "application/json; charset=utf-8",
+    (await messages.json()).feed_sources,
+    "Flödeskällor",
   );
-  assertEquals((await messages.json()).feed_sources, "Flödeskällor");
 
   const selectLocale = await handler.fetch(
     new Request("https://localhost/locale", {
@@ -129,14 +130,7 @@ Deno.test("reader localizes from Accept-Language and persists language selection
   );
   assertEquals(selectLocale.status, 303);
   assertEquals(selectLocale.headers.get("location"), "/");
-  assertStringIncludes(
-    selectLocale.headers.get("set-cookie") ?? "",
-    "feeds-locale=sv",
-  );
-  assertStringIncludes(
-    selectLocale.headers.get("set-cookie") ?? "",
-    "Secure",
-  );
+  assertStringIncludes(selectLocale.headers.get("set-cookie") ?? "", "Secure");
 
   const persisted = await handler.fetch(
     new Request("http://localhost/", {
@@ -148,11 +142,8 @@ Deno.test("reader localizes from Accept-Language and persists language selection
     handlerInfo,
   );
   assertStringIncludes(await persisted.text(), '<html lang="sv"');
-});
 
-Deno.test("reader rejects unsupported language selections", async () => {
-  const handler = await app([], new FsStorage("unused"));
-  const response = await handler.fetch(
+  const unsupported = await handler.fetch(
     new Request("http://localhost/locale", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -160,7 +151,7 @@ Deno.test("reader rejects unsupported language selections", async () => {
     }),
     handlerInfo,
   );
-  assertEquals(response.status, 400);
+  assertEquals(unsupported.status, 400);
 });
 
 Deno.test("reader requires HTTP Basic authentication when configured", async () => {
@@ -238,7 +229,7 @@ Deno.test("reader serves its icon and returns 404 for unknown paths", async () =
   );
   assertStringIncludes(
     await cssResponse.text(),
-    "@layer reset, base, colors, theme, utils, scratch;",
+    "@layer reset, tokens, base, layout, components, states;",
   );
   assertEquals(jsResponse.status, 200);
   assertEquals(
@@ -272,7 +263,7 @@ Deno.test("reader renders feeds without cached item files", async () => {
 
     const html = await response.text();
     assertEquals(response.status, 200);
-    assertStringIncludes(html, "<h3>example.com</h3>");
+    assertStringIncludes(html, '<span class="name">example.com</span>');
   } finally {
     await Deno.remove(directory, { recursive: true });
   }
@@ -323,6 +314,7 @@ Deno.test("reader fetch route fetches a single feed", async () => {
   try {
     const store = new FsStorage(join(directory, "feeds.json"));
     await store.saveFeeds(feeds);
+    const loadItems = spy(store, "loadItems");
     const handler = await app(feeds, store);
     const requested: string[] = [];
     using _ = stubFeedFetch((href) => {
@@ -332,21 +324,22 @@ Deno.test("reader fetch route fetches a single feed", async () => {
       });
     });
 
-    const post = (path: string, headers?: HeadersInit) =>
+    const post = (path: string) =>
       handler.fetch(
-        new Request(`http://localhost${path}`, { method: "POST", headers }),
+        new Request(`http://localhost${path}`, { method: "POST" }),
         handlerInfo,
       );
 
-    const response = await post("/fetch/feed-b", {
-      cookie: "feeds-locale=sv",
-    });
+    const response = await post("/fetch/feed-b");
     assertEquals(response.status, 200);
     const fragment = await response.text();
     assertStringIncludes(fragment, 'data-feed-id="feed-b"');
-    assertStringIncludes(fragment, "<h3>example.com</h3>");
-    assertStringIncludes(fragment, " inlägg</span>");
+    assertStringIncludes(fragment, '<a href="/?source=feed-b">example.com</a>');
     assertEquals(fragment.includes('data-feed-id="feed-a"'), false);
+    assertEquals(
+      loadItems.calls.map((call) => call.args[0]),
+      ["feed-b"],
+    );
     assertEquals(requested.length > 0, true);
     assertEquals(requested.every((url) => url.includes("/b.xml")), true);
     assertEquals((await store.loadItems("feed-b")).length > 0, true);
@@ -541,11 +534,15 @@ Deno.test("reader import route adds and persists new feeds", async () => {
     const store = new FsStorage(join(directory, "feeds.json"));
     const feeds: FeedData[] = [];
     const handler = await app(feeds, store);
+    const loads = spy(store, "loadItems");
 
     const response = await postImport(handler, opmlFixture);
     assertEquals(response.status, 200);
     const data = await response.json();
     assertEquals(data.added, 2);
+    // The new cards come from one snapshot: each feed's items load once.
+    assertEquals(loads.calls.length, 2);
+    loads.restore();
     assertEquals(data.skipped, []);
     assertEquals(feeds.length, 2);
     assertEquals((await store.loadFeeds()).length, 2);
@@ -598,4 +595,341 @@ Deno.test("reader import route rejects invalid requests", async () => {
   } finally {
     await Deno.remove(directory, { recursive: true });
   }
+});
+
+const withItems = async (
+  run: (handler: Deno.ServeDefaultExport, feed: FeedData) => Promise<void>,
+  items: unknown[] = [{
+    id: "item-1",
+    feed: "feed-1",
+    title: "Hello <b>world</b>",
+    url: "https://example.com/hello",
+    published: "2026-12-15T20:41:00Z",
+    content:
+      '<p>Body text</p><script>alert(1)</script><img src=x onerror="alert(2)">',
+  }, {
+    id: "https://example.com/second",
+    feed: "feed-1",
+    title: "Second",
+    url: "https://example.com/second",
+    published: "2026-12-14T10:00:00Z",
+    content: "<p>More</p>",
+  }],
+) => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const feed: FeedData = {
+      id: "feed-1",
+      url: "https://example.com/rss.xml",
+      format: "rss",
+      fetch_timestamp: "2026-12-15T21:00:00Z",
+    };
+    await Deno.mkdir(join(directory, "items"));
+    await Deno.writeTextFile(
+      join(directory, "items", "feed-1.json"),
+      JSON.stringify(items),
+    );
+    const store = new FsStorage(join(directory, "feeds.json"));
+    await store.saveFeeds([feed]);
+    const handler = await app([feed], store, undefined, {
+      address: "127.0.0.1:8000",
+      loopback: true,
+      storage: "fs",
+      root: "~/.stewpot/feeds",
+    });
+    await run(handler, feed);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+};
+
+const get = async (handler: Deno.ServeDefaultExport, path: string) => {
+  const response = await handler.fetch(
+    new Request(`http://localhost${path}`),
+    handlerInfo,
+  );
+  return { response, html: await response.text() };
+};
+
+Deno.test("reader shows the river grouped by day, newest first", async () => {
+  await withItems(async (handler) => {
+    const { response, html } = await get(handler, "/");
+    assertEquals(response.status, 200);
+    assertStringIncludes(html, "Everything");
+    assertStringIncludes(html, "Hello &lt;b&gt;world&lt;/b&gt;");
+    assertEquals(html.indexOf("Hello") < html.indexOf("Second"), true);
+    assertStringIncludes(html, "nothing open");
+  });
+});
+
+Deno.test("reader opens an item in a sandboxed reading pane", async () => {
+  await withItems(async (handler) => {
+    const { response, html } = await get(handler, "/?item=feed-1%2Fitem-1");
+    assertEquals(response.status, 200);
+    assertStringIncludes(html, 'class="page-river with-pane has-open"');
+    assertStringIncludes(
+      html,
+      'sandbox="allow-popups allow-popups-to-escape-sandbox"',
+    );
+    assertStringIncludes(
+      html,
+      'src="/article?item=feed-1%2Fitem-1"',
+    );
+    assertEquals(html.includes("<script>alert(1)</script>"), false);
+    assertEquals(html.includes('onerror="alert(2)"'), false);
+    assertStringIncludes(html, "1 of 2");
+    assertStringIncludes(
+      html,
+      'href="/?item=feed-1%2Fhttps%3A%2F%2Fexample.com%2Fsecond" rel="next"',
+    );
+
+    const pane = await get(
+      handler,
+      "/pane?item=feed-1%2Fhttps%3A%2F%2Fexample.com%2Fsecond",
+    );
+    assertEquals(pane.response.status, 200);
+    assertStringIncludes(pane.html, "<iframe");
+    assertStringIncludes(pane.html, "2 of 2");
+    assertEquals(pane.html.includes("<html"), false);
+
+    const article = await get(
+      handler,
+      "/article?item=feed-1%2Fitem-1",
+    );
+    assertEquals(article.response.status, 200);
+    assertEquals(article.html.includes("<h1>"), true);
+    assertStringIncludes(article.html, "<script>alert(1)</script>");
+    assertStringIncludes(article.html, 'onerror="alert(2)"');
+    assertStringIncludes(
+      article.response.headers.get("content-security-policy") ?? "",
+      "script-src 'none'",
+    );
+
+    const articleCss = await get(handler, "/article.css");
+    assertEquals(articleCss.response.status, 200);
+    assertEquals(
+      articleCss.response.headers.get("content-type"),
+      "text/css; charset=utf-8",
+    );
+    assertStringIncludes(articleCss.html, ".body > :first-child");
+    assertStringIncludes(
+      article.html,
+      `<style>${articleCss.html}</style>`,
+    );
+    const articleCssDigest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(articleCss.html),
+    );
+    const articleCssHash = btoa(
+      String.fromCharCode(...new Uint8Array(articleCssDigest)),
+    );
+    assertStringIncludes(
+      article.response.headers.get("content-security-policy") ?? "",
+      `style-src 'sha256-${articleCssHash}'`,
+    );
+
+    const missing = await get(handler, "/pane?item=feed-1%2Fnope");
+    assertEquals(missing.response.status, 404);
+    const missingArticle = await get(handler, "/article?item=feed-1%2Fnope");
+    assertEquals(missingArticle.response.status, 404);
+  });
+});
+
+Deno.test("reader escapes article metadata and rejects unsafe base URLs", async () => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const feed: FeedData = {
+      id: "feed-1",
+      url: "https://example.com/rss.xml",
+      format: "rss",
+    };
+    await Deno.mkdir(join(directory, "items"));
+    await Deno.writeTextFile(
+      join(directory, "items", `${feed.id}.json`),
+      JSON.stringify([{
+        id: "item-1",
+        feed: feed.id,
+        title: "<script>unsafe</script>",
+        url: "javascript:alert(1)",
+        content: "<p>Article body</p>",
+      }]),
+    );
+    const handler = await app(
+      [feed],
+      new FsStorage(join(directory, "feeds.json")),
+    );
+
+    const article = await get(handler, "/article?item=feed-1%2Fitem-1");
+    assertEquals(article.response.status, 200);
+    assertStringIncludes(
+      article.html,
+      "<h1>&lt;script&gt;unsafe&lt;/script&gt;</h1>",
+    );
+    assertStringIncludes(article.html, '<base target="_blank">');
+    assertStringIncludes(article.html, "<p>Article body</p>");
+    assertEquals(
+      article.response.headers.get("referrer-policy"),
+      "no-referrer",
+    );
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});
+
+Deno.test("reader renders JSON text content as text", async () => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const feed: FeedData = {
+      id: "feed-1",
+      url: "https://example.com/feed.json",
+      format: "json",
+    };
+    await Deno.mkdir(join(directory, "items"));
+    await Deno.writeTextFile(
+      join(directory, "items", `${feed.id}.json`),
+      JSON.stringify([{
+        id: "item-1",
+        feed: feed.id,
+        title: "Plain text",
+        content: "A <em>literal</em> & $&\nSecond line",
+        content_format: "text",
+      }]),
+    );
+    const handler = await app(
+      [feed],
+      new FsStorage(join(directory, "feeds.json")),
+    );
+
+    const article = await get(handler, "/article?item=feed-1%2Fitem-1");
+    assertEquals(article.response.status, 200);
+    assertStringIncludes(
+      article.html,
+      "A &lt;em&gt;literal&lt;/em&gt; &amp; $&amp;<br>Second line",
+    );
+    assertEquals(article.html.includes("<em>literal</em>"), false);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});
+
+Deno.test("reader shows an item's new text after it changes", async () => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const feed: FeedData = {
+      id: "feed-1",
+      url: "https://example.com/rss.xml",
+      format: "rss",
+    };
+    const write = (summary: string) =>
+      Deno.writeTextFile(
+        join(directory, "items", "feed-1.json"),
+        JSON.stringify([{
+          id: "item-1",
+          feed: "feed-1",
+          title: "Kept title",
+          published: "2026-12-15T20:00:00Z",
+          summary,
+        }]),
+      );
+    await Deno.mkdir(join(directory, "items"));
+    await write("<p>First version</p>");
+    const store = new FsStorage(join(directory, "feeds.json"));
+    const handler = await app([feed], store);
+
+    assertStringIncludes((await get(handler, "/")).html, "First version");
+    // Written by another process, such as `feeds fetch`.
+    await write("<p>Second version</p>");
+    const { html } = await get(handler, "/");
+    assertStringIncludes(html, "Second version");
+    assertEquals(html.includes("First version"), false);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});
+
+Deno.test("reader filters the river by source", async () => {
+  await withItems(async (handler) => {
+    const { response, html } = await get(handler, "/?source=feed-1");
+    assertEquals(response.status, 200);
+    assertStringIncludes(html, "<h1>example.com</h1>");
+    assertStringIncludes(html, 'data-fetch="feed-1"');
+    assertStringIncludes(html, "/?source=feed-1&amp;item=feed-1%2Fitem-1");
+
+    const unknown = await get(handler, "/?source=nope");
+    assertEquals(unknown.response.status, 404);
+  });
+});
+
+Deno.test("reader shows an empty state for a source without items", async () => {
+  await withItems(async (handler) => {
+    const { html } = await get(handler, "/?source=feed-1");
+    assertStringIncludes(html, "No posts yet from example.com");
+  }, []);
+});
+
+Deno.test("reader shows first-run help without subscriptions", async () => {
+  const handler = await app([], new FsStorage("unused"));
+  const { response, html } = await get(handler, "/");
+  assertEquals(response.status, 200);
+  assertStringIncludes(html, "Add your first feed");
+  assertStringIncludes(html, "nothing simmering yet");
+  assertEquals(html.includes('id="pane"'), false);
+});
+
+Deno.test("reader shows source cards", async () => {
+  await withItems(async (handler) => {
+    const { response, html } = await get(handler, "/sources");
+    assertEquals(response.status, 200);
+    assertStringIncludes(html, 'data-feed-id="feed-1"');
+    assertStringIncludes(html, "rss · 2 items");
+    assertStringIncludes(html, 'href="/export.opml"');
+    assertStringIncludes(html, 'data-action="import"');
+  });
+});
+
+Deno.test("reader shows server settings read-only", async () => {
+  await withItems(async (handler) => {
+    const { response, html } = await get(handler, "/settings");
+    assertEquals(response.status, 200);
+    assertStringIncludes(html, "127.0.0.1:8000");
+    assertStringIncludes(html, "off · loopback");
+    assertStringIncludes(html, "~/.stewpot/feeds");
+    assertStringIncludes(html, `${denoConfig.name} ${denoConfig.version}`);
+  });
+});
+
+Deno.test("reader marks a source whose last fetch failed", async () => {
+  await withItems(async (handler) => {
+    using _ = stubFeedFetch(() => new Response("nope", { status: 404 }));
+    const failed = await handler.fetch(
+      new Request("http://localhost/fetch/feed-1", { method: "POST" }),
+      handlerInfo,
+    );
+    assertEquals(failed.status, 502);
+    await failed.body?.cancel();
+
+    const { html } = await get(handler, "/?source=feed-1");
+    assertStringIncludes(html, "Unable to fetch this feed");
+    assertStringIncludes(html, "older items, still readable");
+    const sources = await get(handler, "/sources");
+    assertStringIncludes(sources.html, "state-failed");
+  });
+});
+
+Deno.test("reader settings show a banner for development builds", async () => {
+  const handler = await app([], new FsStorage("unused"), undefined, {
+    development: { from: "file://~/stewpot/feeds/cli/main.ts" },
+  });
+  const { html } = await get(handler, "/settings");
+  assertStringIncludes(html, "Development build.");
+  assertStringIncludes(html, "file://~/stewpot/feeds/cli/main.ts");
+  assertStringIncludes(html, "upgrade unavailable");
+  assertEquals(html.includes('data-copy="feeds upgrade"'), false);
+
+  const installed = await get(
+    await app([], new FsStorage("unused")),
+    "/settings",
+  );
+  assertEquals(installed.html.includes("Development build."), false);
+  assertStringIncludes(installed.html, 'data-copy="feeds upgrade"');
 });

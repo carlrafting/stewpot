@@ -1,11 +1,11 @@
 import vento from "ventojs/mod.js";
 import { UrlLoader } from "ventojs/loaders/url.js";
 import type { FsStorage, KvStorage } from "./storage.ts";
+import type { FeedItem } from "./main.ts";
 import denoConfig from "../deno.json" with { type: "json" };
 import {
   ConfirmationRequiredError,
   type FeedData,
-  fetchAllFeeds,
   fetchFeed,
   subscribeToFeed,
   SubscriptionError,
@@ -17,30 +17,80 @@ import {
   resolveReaderLocale,
 } from "./i18n.ts";
 import { feedsToOpml, importOpml } from "./opml.ts";
+import {
+  type FetchState,
+  groupByDay,
+  itemKey,
+  type ItemView,
+  parseDate,
+  parseItemKey,
+  sortNewestFirst,
+  type SourceView,
+  swatches,
+  timeAgo,
+  toItemView,
+  toSourceView,
+} from "./view.ts";
+import { TextCache } from "./text-cache.ts";
 
 export interface ReaderAuth {
   username: string;
   password: string;
 }
 
+/** Facts about the running reader, shown read-only on the settings page. */
+export interface ReaderInfo {
+  /** where the reader listens, e.g. `127.0.0.1:8000` */
+  address?: string;
+  /** whether the reader only listens on a loopback address */
+  loopback?: boolean;
+  /** whether HTTP Basic authentication is required */
+  auth?: boolean;
+  /**
+   * set when the reader runs from a local checkout instead of an installed
+   * package: where it runs from, for display
+   */
+  development?: { from: string };
+  /** storage type, `fs` or `kv` */
+  storage?: string;
+  /** folder the feeds and items are stored in */
+  root?: string;
+}
+
+/** The river shows at most this many items; a source view shows them all. */
+const riverLimit = 300;
+
 const htmlContentType = {
   "content-type": "text/html; charset=utf-8",
 };
-
-const readerAssetContentTypes = {
-  icon: "image/svg+xml; charset=utf-8",
-  css: "text/css; charset=utf-8",
-  js: "text/javascript; charset=utf-8",
-  locale: "application/json; charset=utf-8",
+const svgContentType = {
+  "content-type": "image/svg+xml; charset=utf-8",
+};
+const cssContentType = {
+  "content-type": "text/css; charset=utf-8",
+};
+const jsContentType = {
+  "content-type": "text/javascript; charset=utf-8",
+};
+const localeContentType = {
+  "content-type": "application/json; charset=utf-8",
 };
 
-const readerAssetUrls = {
-  icon: new URL("../assets/rss-icon.svg", import.meta.url),
-  css: new URL("../assets/styles.css", import.meta.url),
-  js: new URL("../assets/reader.js", import.meta.url),
-  localeEn: new URL("../assets/locales/en.json", import.meta.url),
-  localeSv: new URL("../assets/locales/sv.json", import.meta.url),
-};
+// Feed content is shown in a sandboxed iframe; this keeps anything that slips
+// through from running scripts or posting forms in the reader's own page.
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src * data:",
+  "media-src *",
+  "frame-src 'self'",
+  "form-action 'self'",
+  // The reading pane's document sets a base URL so relative links in feed
+  // content point at the feed's site; it inherits this policy.
+  "base-uri 'self' https: http:",
+  "object-src 'none'",
+].join("; ");
 
 const opmlContentTypes = ["application/xml", "text/xml", "text/x-opml"];
 const maxImportBytes = 1024 * 1024;
@@ -51,12 +101,13 @@ const jsonResponse = (status: number, body: unknown) =>
     headers: { "content-type": "application/json; charset=utf-8" },
   });
 
-const loadAsset = async (url: URL) => {
-  if (url.protocol === "file:") return await Deno.readTextFile(url);
-
-  const response = await fetch(url, { cache: "no-cache" });
+const fetchFile = async (filePath: string) => {
+  const response = await fetch(
+    new URL(filePath, import.meta.url),
+    { cache: "no-cache" },
+  );
   if (!response.ok) {
-    throw new Error(`failed to load reader asset ${url}`);
+    throw new Error("response did not return a 200 OK status");
   }
   return await response.text();
 };
@@ -65,16 +116,34 @@ export async function app(
   feeds: FeedData[],
   store: FsStorage | KvStorage,
   auth?: ReaderAuth,
+  info: ReaderInfo = {},
 ): Promise<Deno.ServeDefaultExport> {
-  const [icon, css, js, localeEn, localeSv] = await Promise.all([
-    loadAsset(readerAssetUrls.icon),
-    loadAsset(readerAssetUrls.css),
-    loadAsset(readerAssetUrls.js),
-    loadAsset(readerAssetUrls.localeEn),
-    loadAsset(readerAssetUrls.localeSv),
-  ]);
-  const readerAssets = { icon, css, js, localeEn, localeSv };
-
+  const css = await fetchFile("../assets/styles.css");
+  const articleCss = await fetchFile("../assets/article.css");
+  const articleCssDigest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(articleCss),
+  );
+  const articleCssHash = btoa(
+    String.fromCharCode(...new Uint8Array(articleCssDigest)),
+  );
+  const articleContentSecurityPolicy = [
+    "default-src 'none'",
+    "script-src 'none'",
+    `style-src 'sha256-${articleCssHash}'`,
+    "img-src * data:",
+    "media-src *",
+    "font-src *",
+    "base-uri 'self' https: http:",
+    "form-action 'none'",
+    "object-src 'none'",
+  ].join("; ");
+  const js = await fetchFile("../assets/reader.js");
+  const themeJs = await fetchFile("../assets/theme.js");
+  const icon = await fetchFile("../assets/rss-icon.svg");
+  const mark = await fetchFile("../assets/stewpot-mark.svg");
+  const localeEn = await fetchFile("../assets/locales/en.json");
+  const localeSv = await fetchFile("../assets/locales/sv.json");
   const templates = vento({
     includes: new UrlLoader(new URL("../templates/", import.meta.url)),
     autoescape: true,
@@ -87,24 +156,167 @@ export async function app(
     expectedCredentials = btoa(binary);
   }
 
-  const toPageFeed = async (feed: FeedData, locale: ReaderLocale) => {
-    const items = await store.loadItems(feed.id);
-    const translations = getTranslations(locale);
+  // Outcome of each feed's last fetch while this reader runs. Fetch failures
+  // aren't stored, so a restart forgets them.
+  const fetchStates = new Map<string, FetchState>();
+
+  const runFetch = async (feed: FeedData) => {
+    const status = await fetchFeed(feed, feeds, store);
+    fetchStates.set(feed.id, { status, at: new Date() });
+    return status;
+  };
+
+  interface Snapshot {
+    sources: SourceView[];
+    items: Map<string, { item: FeedItem; feed: FeedData; view: ItemView }>;
+    views: ItemView[];
+  }
+
+  // Plain text of each item, kept between requests: turning feed HTML into
+  // text is the slow part of a snapshot. Items are still loaded on every
+  // request, since another process (`feeds fetch`) can write them. Each
+  // feed snapshot keeps only the items it saw, so removed items drop out.
+  const texts = new TextCache();
+
+  const snapshot = async (
+    now = new Date(),
+    only?: FeedData[],
+  ): Promise<Snapshot> => {
+    const ids = only && new Set(only.map((feed) => feed.id));
+    const selected = feeds
+      .map((feed, index) => ({ feed, index }))
+      .filter(({ feed }) => !ids || ids.has(feed.id));
+    if (!ids) texts.retainFeeds(new Set(feeds.map((feed) => feed.id)));
+    const selectedFeeds = selected.map(({ feed, index }) => ({
+      feed,
+      index,
+      cache: texts.begin(feed.id),
+    }));
+    const items: Snapshot["items"] = new Map();
+    const sources: SourceView[] = [];
+    const views: ItemView[] = [];
+    for (const { feed, index, cache } of selectedFeeds) {
+      const swatch = swatches[index % swatches.length];
+      const feedViews: ItemView[] = [];
+      for (const item of await store.loadItems(feed.id)) {
+        // Items keep the feed they were loaded for, even if stored without it.
+        const key = itemKey({ feed: feed.id, id: item.id });
+        const view = toItemView(item, feed, swatch, now, cache.text(item));
+        view.key = key;
+        items.set(key, { item, feed, view });
+        feedViews.push(view);
+      }
+      views.push(...feedViews);
+      sources.push(
+        toSourceView(feed, index, feedViews, fetchStates.get(feed.id), now),
+      );
+      cache.commit();
+    }
+    return { sources, items, views };
+  };
+
+  const common = (data: Snapshot, now = new Date()) => {
+    const fetched = feeds
+      .map((feed) => parseDate(feed.fetch_timestamp)?.getTime() ?? 0)
+      .reduce((a, b) => Math.max(a, b), 0);
     return {
-      ...feed,
-      hostname: new URL(feed.url).hostname,
-      items,
-      itemCountLabel: `${items.length} ${
-        items.length === 1 ? translations.item : translations.items
-      }`,
+      name: denoConfig.name,
+      version: denoConfig.version,
+      sources: data.sources,
+      itemTotal: data.views.length,
+      lastFetchedAgo: fetched ? timeAgo(new Date(fetched), now) : undefined,
+      info,
     };
   };
 
-  const renderFeed = async (feed: FeedData, locale: ReaderLocale) =>
-    (await templates.run("partials/feed.html.vto", {
-      feed: await toPageFeed(feed, locale),
+  /** Source cards for the given feeds, or for all of them, in feed order. */
+  const renderCards = async (
+    only?: FeedData[],
+    locale: ReaderLocale = "en",
+  ) => {
+    const { sources } = await snapshot(new Date(), only);
+    const ids = only && new Set(only.map((feed) => feed.id));
+    return (await templates.run("partials/source-cards.html.vto", {
+      sources: ids ? sources.filter((source) => ids.has(source.id)) : sources,
       translations: getTranslations(locale),
+      locale,
     })).content;
+  };
+
+  /** Data for the river page and its reading pane. */
+  const riverData = async (url: URL) => {
+    const data = await snapshot();
+    const sourceId = url.searchParams.get("source");
+    const current = sourceId
+      ? data.sources.find((source) => source.id === sourceId)
+      : undefined;
+    const all = sortNewestFirst(
+      current
+        ? data.views.filter((view) => view.feedId === current.id)
+        : data.views,
+    );
+    const shown = current ? all : all.slice(0, riverLimit);
+    const query = (key?: string) => {
+      const params = new URLSearchParams();
+      if (current) params.set("source", current.id);
+      if (key) params.set("item", key);
+      const search = params.toString();
+      return search ? `/?${search}` : "/";
+    };
+
+    const selected = parseItemKey(url.searchParams.get("item"));
+    const key = selected ? itemKey(selected) : undefined;
+    const entry = key ? data.items.get(key) : undefined;
+    let open;
+    if (entry) {
+      const index = shown.findIndex((view) => view.key === key);
+      open = {
+        view: entry.view,
+        item: entry.item,
+        articleHref: `/article?item=${encodeURIComponent(entry.view.key)}`,
+        position: index >= 0 ? `${index + 1} of ${shown.length}` : undefined,
+        prev: index > 0 ? query(shown[index - 1].key) : undefined,
+        next: index >= 0 && index < shown.length - 1
+          ? query(shown[index + 1].key)
+          : undefined,
+      };
+    }
+    return {
+      ...common(data),
+      current,
+      groups: groupByDay(shown),
+      shown: shown.length,
+      truncated: shown.length < all.length,
+      selected: entry ? key : undefined,
+      open,
+      backHref: query(),
+      itemHref: (item: ItemView) => query(item.key),
+      notFound: Boolean(sourceId && !current),
+    };
+  };
+
+  const page = async (
+    template: string,
+    data: Record<string, unknown>,
+    request: Request,
+    status = 200,
+  ) => {
+    const locale = resolveReaderLocale(request);
+    const translations = getTranslations(locale);
+    const result = await templates.run(template, {
+      title: `${denoConfig.name} - v${denoConfig.version}`,
+      ...data,
+      locale,
+      translations,
+      isEnglish: locale === "en",
+      isSwedish: locale === "sv",
+    });
+    const headers = new Headers(htmlContentType);
+    headers.set("content-security-policy", contentSecurityPolicy);
+    headers.set("vary", "Accept-Language, Cookie");
+    if (auth) headers.set("cache-control", "no-store");
+    return new Response(result.content, { status, headers });
+  };
 
   return {
     async fetch(request: Request): Promise<Response> {
@@ -131,16 +343,17 @@ export async function app(
         }
 
         try {
-          await fetchAllFeeds(feeds, store);
+          for (const feed of [...feeds]) await runFetch(feed);
           await store.saveFeeds(feeds);
-          const locale = resolveReaderLocale(request);
-          const fragment = await templates.run("partials/feeds.html.vto", {
-            feeds: await Promise.all(
-              feeds.map((feed) => toPageFeed(feed, locale)),
+          return new Response(
+            await renderCards(
+              undefined,
+              resolveReaderLocale(request),
             ),
-            translations: getTranslations(locale),
-          });
-          return new Response(fragment.content, { headers: htmlContentType });
+            {
+              headers: htmlContentType,
+            },
+          );
         } catch (error) {
           console.error("failed to fetch all feeds", error);
           return new Response("Failed to fetch feeds", { status: 500 });
@@ -166,7 +379,7 @@ export async function app(
         if (!feed) return new Response("Feed not found", { status: 404 });
 
         try {
-          const status = await fetchFeed(feed, feeds, store);
+          const status = await runFetch(feed);
           if (status === "failed") {
             return new Response("Failed to fetch feed", { status: 502 });
           }
@@ -174,7 +387,10 @@ export async function app(
           // fetchFeed replaces the feed entry, so look it up again.
           const updated = feeds.find((entry) => entry.id === id) ?? feed;
           return new Response(
-            await renderFeed(updated, resolveReaderLocale(request)),
+            await renderCards(
+              [updated],
+              resolveReaderLocale(request),
+            ),
             {
               headers: htmlContentType,
             },
@@ -218,7 +434,7 @@ export async function app(
           }
           return jsonResponse(201, {
             feed,
-            html: await renderFeed(feed, resolveReaderLocale(request)),
+            html: await renderCards([feed], resolveReaderLocale(request)),
           });
         } catch (error) {
           if (error instanceof ConfirmationRequiredError) {
@@ -260,13 +476,8 @@ export async function app(
           });
         }
 
-        let form: FormData;
-        try {
-          form = await request.formData();
-        } catch {
-          return new Response("Invalid form data", { status: 400 });
-        }
-        const locale = form.get("locale");
+        const form = await request.formData().catch(() => undefined);
+        const locale = form?.get("locale");
         if (locale !== "en" && locale !== "sv") {
           return new Response("Unsupported locale", { status: 400 });
         }
@@ -312,12 +523,10 @@ export async function app(
           return jsonResponse(400, { error: "not a valid OPML file" });
         }
 
-        const locale = resolveReaderLocale(request);
-        const html = (await Promise.all(
-          result.added.map((feed) => renderFeed(feed, locale)),
-        )).join(
-          "\n",
-        );
+        // One snapshot for all the new cards: an import can add hundreds.
+        const html = result.added.length
+          ? await renderCards(result.added, resolveReaderLocale(request))
+          : "";
         return jsonResponse(200, {
           added: result.added.length,
           skipped: result.skipped,
@@ -343,57 +552,150 @@ export async function app(
       }
 
       if (url.pathname === "/rss-icon.svg") {
-        return new Response(readerAssets.icon, {
-          headers: { "content-type": readerAssetContentTypes.icon },
+        return new Response(icon, {
+          headers: svgContentType,
+        });
+      }
+
+      if (url.pathname === "/stewpot-mark.svg") {
+        return new Response(mark, {
+          headers: svgContentType,
         });
       }
 
       if (url.pathname === "/styles.css") {
-        return new Response(readerAssets.css, {
-          headers: { "content-type": readerAssetContentTypes.css },
+        return new Response(css, {
+          headers: cssContentType,
+        });
+      }
+
+      if (url.pathname === "/article.css") {
+        return new Response(articleCss, {
+          headers: cssContentType,
         });
       }
 
       if (url.pathname === "/reader.js") {
-        return new Response(readerAssets.js, {
-          headers: { "content-type": readerAssetContentTypes.js },
+        return new Response(js, {
+          headers: jsContentType,
+        });
+      }
+
+      if (url.pathname === "/theme.js") {
+        return new Response(themeJs, {
+          headers: jsContentType,
         });
       }
 
       if (url.pathname === "/locales/en.json") {
-        return new Response(readerAssets.localeEn, {
-          headers: { "content-type": readerAssetContentTypes.locale },
-        });
+        return new Response(localeEn, { headers: localeContentType });
       }
 
       if (url.pathname === "/locales/sv.json") {
-        return new Response(readerAssets.localeSv, {
-          headers: { "content-type": readerAssetContentTypes.locale },
+        return new Response(localeSv, { headers: localeContentType });
+      }
+
+      const isRead = request.method === "GET" || request.method === "HEAD";
+
+      if (url.pathname === "/article" && isRead) {
+        const data = await riverData(url);
+        if (!data.open) return new Response("Not Found", { status: 404 });
+
+        const { item, view } = data.open;
+        const meta = [
+          view.longDate,
+          view.minutes ? `${view.minutes} min read` : "",
+        ].filter(Boolean).join(" · ");
+        const base = item.url && /^https?:/i.test(item.url)
+          ? item.url
+          : undefined;
+        const result = await templates.run("article.html.vto", {
+          base,
+          title: view.title,
+          meta,
+        });
+        const marker = "<!-- stewpot-article-content -->";
+        const styleMarker = "/* stewpot-article-css */";
+        if (
+          !result.content.includes(marker) ||
+          !result.content.includes(styleMarker)
+        ) {
+          throw new Error("article template is missing a content marker");
+        }
+        const html = result.content
+          .replace(styleMarker, articleCss)
+          .replace(marker, () => {
+            const content = item.content ?? item.summary ?? "";
+            if (item.content_format !== "text") return content;
+            return content
+              .replaceAll("&", "&amp;")
+              .replaceAll("<", "&lt;")
+              .replaceAll(">", "&gt;")
+              .replaceAll('"', "&quot;")
+              .replaceAll("'", "&#39;")
+              .replace(/\r?\n/g, "<br>");
+          });
+        const headers = new Headers(htmlContentType);
+        headers.set("content-security-policy", articleContentSecurityPolicy);
+        headers.set("referrer-policy", "no-referrer");
+        if (auth) headers.set("cache-control", "no-store");
+        return new Response(html, { headers });
+      }
+
+      if (url.pathname === "/" && isRead) {
+        const data = await riverData(url);
+        const locale = resolveReaderLocale(request);
+        const translations = getTranslations(locale);
+        return await page(
+          "reader.html.vto",
+          {
+            ...data,
+            sourceEmptyTitle: data.current
+              ? translations.source_empty_title.replace(
+                "{host}",
+                data.current.hostname,
+              )
+              : undefined,
+            page: "river",
+            bodyClass: [
+              data.sources.length ? "with-pane" : "",
+              data.open ? "has-open" : "",
+            ].filter(Boolean).join(" "),
+          },
+          request,
+          data.notFound ? 404 : 200,
+        );
+      }
+
+      if (url.pathname === "/pane" && isRead) {
+        const data = await riverData(url);
+        const locale = resolveReaderLocale(request);
+        const result = await templates.run("partials/pane.html.vto", {
+          ...data,
+          locale,
+          translations: getTranslations(locale),
+        });
+        return new Response(result.content, {
+          status: data.open ? 200 : 404,
+          headers: htmlContentType,
         });
       }
 
-      if (url.pathname === "/") {
-        const locale = resolveReaderLocale(request);
-        const translations = getTranslations(locale);
-        const pageFeeds = await Promise.all(
-          feeds.map((feed) => toPageFeed(feed, locale)),
-        );
-        const result = await templates.run("reader.html.vto", {
-          title: `${denoConfig.name} - v${denoConfig.version}`,
-          name: denoConfig.name,
-          version: denoConfig.version,
-          feeds: pageFeeds,
-          locale,
-          translations,
-          isEnglish: locale === "en",
-          isSwedish: locale === "sv",
-        });
-        const headers = new Headers(htmlContentType);
-        headers.set("vary", "Accept-Language, Cookie");
-        if (auth) headers.set("cache-control", "no-store");
-        return new Response(result.content, {
-          headers,
-        });
+      if (url.pathname === "/sources" && isRead) {
+        const data = await snapshot();
+        return await page("sources.html.vto", {
+          ...common(data),
+          page: "sources",
+          failing: data.sources.filter((source) => source.state === "failed")
+            .length,
+        }, request);
+      }
+
+      if (url.pathname === "/settings" && isRead) {
+        return await page("settings.html.vto", {
+          ...common(await snapshot()),
+          page: "settings",
+        }, request);
       }
 
       return new Response("404 Not Found", {

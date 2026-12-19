@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="{{ locale }}" data-theme="auto">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/stewpot-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+<script src="/theme.js"></script>
+<script type="module" src="/reader.js"></script>
+<title>{{ title }}</title>
+<body class="page-{{ page }}{{ if bodyClass }} {{ bodyClass }}{{ /if }}">
+  <a class="skip" href="#main">{{ translations.skip_to_content }}</a>
+  {{ include "partials/sidebar.html.vto" }}
+  {{ content }}
+  <button type="button" class="peek peek-side" data-toggle="side" title="Show sidebar ([)">☰ <kbd>[</kbd></button>
+  {{ include "partials/tabbar.html.vto" }}
+  <p id="toast" class="toast" role="status" aria-live="polite"></p>
+</body>
+</html>
