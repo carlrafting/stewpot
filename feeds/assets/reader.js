@@ -216,20 +216,23 @@ for (const button of $$('[name="fetch-all"]')) {
     for (const other of $$('[name="fetch-all"], [data-fetch]')) {
       other.disabled = true;
     }
-    showProgress(0, list.length, t("fetching_feeds"));
-    try {
-      const response = await fetch("/fetch-all", { method: "POST" });
-      if (!response.ok) throw new Error(response.statusText);
-      await response.text();
-      showProgress(list.length, list.length, "");
-      reloadWith(t("fetched_feeds", { count: list.length }));
-    } catch (error) {
-      showProgress(list.length, list.length, "");
-      say(t("unable_fetch_feeds", { error: errorMessage(error) }));
-      for (const other of $$('[name="fetch-all"], [data-fetch]')) {
-        other.disabled = false;
+    let failed = 0;
+    for (const [index, source] of list.entries()) {
+      showProgress(index, list.length, source.name);
+      try {
+        if (!(await fetchOne(source.id))) failed++;
+      } catch {
+        failed++;
       }
     }
+    showProgress(list.length, list.length, "");
+    reloadWith(
+      t("fetch_all_done", {
+        fetched: list.length - failed,
+        total: list.length,
+        failed,
+      }),
+    );
   });
 }
 
