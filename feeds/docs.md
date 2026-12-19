@@ -107,9 +107,15 @@ successful you're all set!
 # Upgrading from the reader
 
 Settings → About checks JSR for a newer version and offers an upgrade button. It
-runs `deno install -g -f jsr:@stewpot/feeds@<version>/cli` (the same install as
-`feeds upgrade`), so the reader needs `--allow-run`. What happens next depends
-on how the reader runs:
+runs this install command (the same install as `feeds upgrade`):
+
+```sh
+deno install -RWNE -g -r -f --min-dep-age=0 --allow-run jsr:@stewpot/feeds@<version>/cli
+```
+
+The `-RWNE` flags grant the installed CLI read, write, network, and environment
+permissions; `--allow-run` lets the reader run the installer itself. What happens
+next depends on how the reader runs:
 
 - **As a service**: the reader exits after installing and the service manager
   starts the new version. systemd is detected through its `INVOCATION_ID`
