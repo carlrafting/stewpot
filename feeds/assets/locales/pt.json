@@ -2,6 +2,7 @@
   "feed_sources": "Fontes de feeds",
   "feed_items": "Itens dos feeds",
   "subscribe": "Inscrever-se",
+  "cancel": "Cancelar",
   "fetch_all": "Atualizar todos",
   "import": "Importar",
   "export": "Exportar",

@@ -2,6 +2,7 @@
   "feed_sources": "Источники лент",
   "feed_items": "Записи лент",
   "subscribe": "Подписаться",
+  "cancel": "Отмена",
   "fetch_all": "Обновить все",
   "import": "Импорт",
   "export": "Экспорт",

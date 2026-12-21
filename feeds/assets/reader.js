@@ -77,20 +77,41 @@ const postSubscribe = async (body) => {
   return data;
 };
 
+const confirmFeed = (url) =>
+  new Promise((resolve) => {
+    const dialog = $("#confirm-feed");
+    $("#confirm-feed-message", dialog).textContent = t("confirm_discovered", {
+      url,
+    });
+    dialog.returnValue = "";
+    dialog.addEventListener(
+      "close",
+      () => resolve(dialog.returnValue === "confirm"),
+      { once: true },
+    );
+    dialog.showModal();
+  });
+
 for (const form of $$("form[data-subscribe]")) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const input = form.elements.namedItem("url");
     const button = $("button", form);
+    const dialog = form.closest("dialog");
+    const status = dialog && $(".subscribe-status", dialog);
+    const report = (message, options) => {
+      if (dialog?.open && status) status.textContent = message;
+      else say(message, options);
+    };
     const url = input.value.trim();
     if (!url) return;
     button.disabled = true;
-    say(t("subscribing"), { sticky: true });
+    report(t("subscribing"), { sticky: true });
     try {
       let result = await postSubscribe({ url });
       if (result.confirmationRequired) {
-        if (!confirm(t("confirm_discovered", { url: result.url }))) {
-          say("");
+        if (!await confirmFeed(result.url)) {
+          report("");
           return;
         }
         result = await postSubscribe({ url, confirmedUrl: result.url });
@@ -101,10 +122,35 @@ for (const form of $$("form[data-subscribe]")) {
         `/?source=${encodeURIComponent(result.feed.id)}`,
       );
     } catch (error) {
-      say(t("unable_subscribe", { error: errorMessage(error) }));
+      report(t("unable_subscribe", { error: errorMessage(error) }));
       input.focus();
     } finally {
       button.disabled = false;
+    }
+  });
+}
+
+// Sidebar subscribe dialog
+const subscribeDialog = $("#subscribe-dialog");
+const subscribeTrigger = $('[data-action="subscribe"]');
+
+if (subscribeDialog && subscribeTrigger) {
+  subscribeTrigger.addEventListener("click", () => {
+    $(".subscribe-status", subscribeDialog).textContent = "";
+    subscribeDialog.showModal();
+    $("input", subscribeDialog)?.focus();
+  });
+
+  subscribeDialog.addEventListener("click", (event) => {
+    if (event.target !== subscribeDialog) return;
+    const bounds = subscribeDialog.getBoundingClientRect();
+    if (
+      event.clientX < bounds.left ||
+      event.clientX > bounds.right ||
+      event.clientY < bounds.top ||
+      event.clientY > bounds.bottom
+    ) {
+      subscribeDialog.close();
     }
   });
 }

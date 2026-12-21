@@ -2,6 +2,7 @@
   "feed_sources": "Syötteiden lähteet",
   "feed_items": "Syötteiden artikkelit",
   "subscribe": "Tilaa",
+  "cancel": "Peruuta",
   "fetch_all": "Hae kaikki",
   "import": "Tuo",
   "export": "Vie",

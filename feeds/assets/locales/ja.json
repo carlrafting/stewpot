@@ -2,6 +2,7 @@
   "feed_sources": "フィードのソース",
   "feed_items": "フィードの記事",
   "subscribe": "購読",
+  "cancel": "キャンセル",
   "fetch_all": "すべて更新",
   "import": "インポート",
   "export": "エクスポート",

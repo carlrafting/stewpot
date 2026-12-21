@@ -2,6 +2,7 @@
   "feed_sources": "Feedbronnen",
   "feed_items": "Feedberichten",
   "subscribe": "Abonneren",
+  "cancel": "Annuleren",
   "fetch_all": "Alles ophalen",
   "import": "Importeren",
   "export": "Exporteren",

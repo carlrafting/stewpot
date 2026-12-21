@@ -2,6 +2,7 @@
   "feed_sources": "订阅源",
   "feed_items": "订阅文章",
   "subscribe": "订阅",
+  "cancel": "取消",
   "fetch_all": "全部更新",
   "import": "导入",
   "export": "导出",

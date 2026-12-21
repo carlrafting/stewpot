@@ -2,6 +2,7 @@
   "feed_sources": "Feed Sources",
   "feed_items": "Feed Items",
   "subscribe": "Subscribe",
+  "cancel": "Cancel",
   "fetch_all": "Fetch All",
   "import": "Import",
   "export": "Export",

@@ -2,6 +2,7 @@
   "feed_sources": "مصادر الخلاصات",
   "feed_items": "مقالات الخلاصات",
   "subscribe": "اشتراك",
+  "cancel": "إلغاء",
   "fetch_all": "تحديث الكل",
   "import": "استيراد",
   "export": "تصدير",
