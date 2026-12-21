@@ -158,6 +158,8 @@ export async function app(
     ar: await fetchFile("../assets/locales/ar.json"),
     fa: await fetchFile("../assets/locales/fa.json"),
     hi: await fetchFile("../assets/locales/hi.json"),
+    nl: await fetchFile("../assets/locales/nl.json"),
+    pt: await fetchFile("../assets/locales/pt.json"),
   };
   const templates = vento({
     includes: new UrlLoader(new URL("../templates/", import.meta.url)),

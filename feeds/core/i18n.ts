@@ -10,6 +10,8 @@ import ja from "../assets/locales/ja.json" with { type: "json" };
 import ar from "../assets/locales/ar.json" with { type: "json" };
 import fa from "../assets/locales/fa.json" with { type: "json" };
 import hi from "../assets/locales/hi.json" with { type: "json" };
+import nl from "../assets/locales/nl.json" with { type: "json" };
+import pt from "../assets/locales/pt.json" with { type: "json" };
 
 export type ReaderLocale =
   | "en"
@@ -23,7 +25,9 @@ export type ReaderLocale =
   | "ja"
   | "ar"
   | "fa"
-  | "hi";
+  | "hi"
+  | "nl"
+  | "pt";
 
 export type ReaderTranslations = {
   feed_sources: string;
@@ -163,6 +167,8 @@ const translations: Record<ReaderLocale, ReaderTranslations> = {
   ar,
   fa,
   hi,
+  nl,
+  pt,
 };
 
 export function isReaderLocale(locale: unknown): locale is ReaderLocale {

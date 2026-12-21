@@ -101,6 +101,17 @@ Deno.test("reader renders feeds and escapes feed content", async () => {
     const articleHtml = await article.text();
     assertStringIncludes(articleHtml, '<html lang="fr" dir="ltr">');
     assertStringIncludes(article.headers.get("vary") ?? "", "Cookie");
+    const portugueseArticle = await handler.fetch(
+      new Request(
+        "http://localhost/article?item=feed-1%2Fitem-1",
+        { headers: { "accept-language": "pt-BR" } },
+      ),
+      handlerInfo,
+    );
+    assertStringIncludes(
+      await portugueseArticle.text(),
+      '<html lang="pt-BR" dir="ltr">',
+    );
     const articleDate = new Date("2026-01-15T12:00:00.000Z");
     const dateOptions: Intl.DateTimeFormatOptions = {
       weekday: "short",
@@ -160,6 +171,8 @@ Deno.test("reader localizes the redesigned interface", async () => {
       ["ar", "مصادر الخلاصات"],
       ["fa", "منابع خوراک"],
       ["hi", "फ़ीड स्रोत"],
+      ["nl", "Feedbronnen"],
+      ["pt", "Fontes de feeds"],
     ] as const
   ) {
     const localized = await handler.fetch(
@@ -183,6 +196,31 @@ Deno.test("reader localizes the redesigned interface", async () => {
   assertStringIncludes(germanHtml, "Hinzufügen");
   assertStringIncludes(germanHtml, 'placeholder="Feed-URL einfügen…');
   assertStringIncludes(germanHtml, "Seitenleiste ausblenden");
+
+  const dutch = await handler.fetch(
+    new Request("http://localhost/settings", {
+      headers: { "accept-language": "nl-NL,nl;q=0.9,en;q=0.8" },
+    }),
+    handlerInfo,
+  );
+  const dutchHtml = await dutch.text();
+  assertStringIncludes(dutchHtml, '<html lang="nl" dir="ltr"');
+  assertStringIncludes(dutchHtml, "Instellingen");
+  assertStringIncludes(dutchHtml, 'value="nl" selected>Nederlands');
+
+  const portuguese = await handler.fetch(
+    new Request("http://localhost/settings", {
+      headers: { "accept-language": "pt-BR,pt;q=0.9,en;q=0.8" },
+    }),
+    handlerInfo,
+  );
+  const portugueseHtml = await portuguese.text();
+  assertStringIncludes(portugueseHtml, '<html lang="pt-BR" dir="ltr"');
+  assertStringIncludes(portugueseHtml, "Configurações");
+  assertStringIncludes(
+    portugueseHtml,
+    'value="pt" selected>Português (Brasil)',
+  );
 
   const germanFirstRun = await handler.fetch(
     new Request("http://localhost/", {
@@ -216,7 +254,7 @@ Deno.test("reader localizes the redesigned interface", async () => {
   assertStringIncludes(germanPaneHtml, "Seitenleiste ausblenden");
   assertStringIncludes(germanPaneHtml, "navigieren");
 
-  for (const locale of ["zh", "ru", "fi", "ja", "ar", "fa", "hi"]) {
+  for (const locale of ["zh", "ru", "fi", "ja", "ar", "fa", "hi", "nl", "pt"]) {
     const selection = await handler.fetch(
       new Request("https://localhost/locale", {
         method: "POST",
@@ -239,7 +277,11 @@ Deno.test("reader localizes the redesigned interface", async () => {
     const settingsHtml = await settings.text();
     assertStringIncludes(settingsHtml, `value="${locale}" selected`);
     const direction = locale === "ar" || locale === "fa" ? "rtl" : "ltr";
-    const language = locale === "zh" ? "zh-Hans" : locale;
+    const language = locale === "zh"
+      ? "zh-Hans"
+      : locale === "pt"
+      ? "pt-BR"
+      : locale;
     assertStringIncludes(
       settingsHtml,
       `<html lang="${language}" dir="${direction}"`,

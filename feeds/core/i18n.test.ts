@@ -21,6 +21,22 @@ Deno.test("reader locale follows the best supported Accept-Language preference",
   assertEquals(
     resolveReaderLocale(
       new Request("https://example.com/", {
+        headers: { "accept-language": "nl-NL,nl;q=0.9,en;q=0.8" },
+      }),
+    ),
+    "nl",
+  );
+  assertEquals(
+    resolveReaderLocale(
+      new Request("https://example.com/", {
+        headers: { "accept-language": "pt-BR,pt;q=0.9,en;q=0.8" },
+      }),
+    ),
+    "pt",
+  );
+  assertEquals(
+    resolveReaderLocale(
+      new Request("https://example.com/", {
         headers: { "accept-language": "it, en;q=0.9" },
       }),
     ),
@@ -78,6 +94,8 @@ Deno.test("reader locale bundles contain the same translation keys", () => {
       "ar",
       "fa",
       "hi",
+      "nl",
+      "pt",
     ] as const
   ) {
     assertEquals(Object.keys(getTranslations(locale)).sort(), englishKeys);
@@ -97,7 +115,19 @@ Deno.test("reader locale bundles contain the same translation keys", () => {
 });
 
 Deno.test("reader resolves new browser languages and saved preferences", () => {
-  for (const locale of ["zh", "ru", "fi", "ja", "ar", "fa", "hi"] as const) {
+  for (
+    const locale of [
+      "zh",
+      "ru",
+      "fi",
+      "ja",
+      "ar",
+      "fa",
+      "hi",
+      "nl",
+      "pt",
+    ] as const
+  ) {
     assertEquals(
       resolveReaderLocale(
         new Request("https://example.com/", {
