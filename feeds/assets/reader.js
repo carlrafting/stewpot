@@ -109,6 +109,29 @@ for (const form of $$("form[data-subscribe]")) {
   });
 }
 
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-unsubscribe]");
+  if (!button || button.disabled) return;
+  const host = button.dataset.host;
+  if (!confirm(t("confirm_unsubscribe", { host }))) return;
+
+  button.disabled = true;
+  say(t("unsubscribing", { host }), { sticky: true });
+  try {
+    const response = await fetch("/unsubscribe", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: button.dataset.unsubscribe }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || response.statusText);
+    reloadWith(t("unsubscribed", { host }), "/sources");
+  } catch (error) {
+    say(t("unable_unsubscribe", { error: errorMessage(error) }));
+    button.disabled = false;
+  }
+});
+
 // OPML import, from a file picker or a drop zone.
 const importInput = $('[name="import-file"]');
 

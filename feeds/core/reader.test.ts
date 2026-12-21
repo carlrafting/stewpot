@@ -637,6 +637,88 @@ Deno.test("reader subscribe route saves a new feed and returns 201", async () =>
   }
 });
 
+Deno.test("reader unsubscribe route removes a feed and its saved items", async () => {
+  const feed: FeedData = {
+    id: "feed-to-remove",
+    url: "https://example.com/rss.xml",
+    format: "rss",
+  };
+  const directory = await Deno.makeTempDir();
+  try {
+    const store = new FsStorage(join(directory, "feeds.json"));
+    const feeds = [feed];
+    await store.saveFeeds(feeds);
+    await store.saveItems(feed.id, [{
+      id: "item-1",
+      feed: feed.id,
+      title: "Saved post",
+      url: "https://example.com/post",
+      content: null,
+    }], feeds);
+    const handler = await app(feeds, store);
+
+    const sources = await handler.fetch(
+      new Request("http://localhost/sources"),
+      handlerInfo,
+    );
+    assertStringIncludes(
+      await sources.text(),
+      'data-unsubscribe="feed-to-remove"',
+    );
+
+    const getResponse = await handler.fetch(
+      new Request("http://localhost/unsubscribe"),
+      handlerInfo,
+    );
+    assertEquals(getResponse.status, 405);
+
+    const invalidJson = await handler.fetch(
+      new Request("http://localhost/unsubscribe", {
+        method: "POST",
+        body: "{not json",
+      }),
+      handlerInfo,
+    );
+    assertEquals(invalidJson.status, 400);
+
+    const missingId = await handler.fetch(
+      new Request("http://localhost/unsubscribe", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      }),
+      handlerInfo,
+    );
+    assertEquals(missingId.status, 400);
+
+    const unknownFeed = await handler.fetch(
+      new Request("http://localhost/unsubscribe", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: "missing" }),
+      }),
+      handlerInfo,
+    );
+    assertEquals(unknownFeed.status, 404);
+
+    const response = await handler.fetch(
+      new Request("http://localhost/unsubscribe", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: feed.id }),
+      }),
+      handlerInfo,
+    );
+    assertEquals(response.status, 200);
+    assertEquals(await response.json(), { feedId: feed.id });
+    assertEquals(feeds, []);
+    assertEquals(await store.loadFeeds(), []);
+    assertEquals(await store.loadItems(feed.id), []);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});
+
 const opmlFixture = `<?xml version="1.0" encoding="utf-8"?>
 <opml version="2.0">
   <head><title>Test</title></head>

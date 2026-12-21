@@ -93,6 +93,11 @@ export type ReaderTranslations = {
   no_posts: string;
   save_language_description: string;
   subscribed: string;
+  unsubscribe: string;
+  confirm_unsubscribe: string;
+  unsubscribing: string;
+  unsubscribed: string;
+  unable_unsubscribe: string;
   unable_save_theme: string;
   unable_copy: string;
   copied: string;
