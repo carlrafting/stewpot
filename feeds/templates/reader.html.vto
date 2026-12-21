@@ -5,13 +5,13 @@
   {{ else }}
   <header class="top">
     <h1>{{ current ? current.hostname : translations.everything }}</h1>
-    <span class="sub">{{ if current }}{{ current.format }} · {{ String(current.itemCount) }} {{ current.itemCount === 1 ? "item" : "items" }}{{ else }}{{ String(itemTotal) }} {{ itemTotal === 1 ? "item" : "items" }} from {{ String(sources.length) }} {{ sources.length === 1 ? "source" : "sources" }}{{ /if }}</span>
+    <span class="sub">{{ if current }}{{ current.format }} · {{ String(current.itemCount) }} {{ current.itemCount === 1 ? translations.item : translations.items }}{{ else }}{{ String(itemTotal) }} {{ itemTotal === 1 ? translations.item : translations.items }} {{ translations.from }} {{ String(sources.length) }} {{ sources.length === 1 ? translations.source : translations.sources }}{{ /if }}</span>
     <div class="act">
       {{ if current }}
       <a class="btn" href="{{ current.url }}" rel="noopener noreferrer" target="_blank">{{ translations.feed_link }} ↗</a>
       <button type="button" class="btn primary" data-fetch="{{ current.id }}">↻ {{ current.state === "failed" ? translations.retry : translations.fetch }}</button>
       {{ else }}
-      <button type="button" class="btn primary" name="fetch-all">↻ fetch all</button>
+      <button type="button" class="btn primary" name="fetch-all">↻ {{ translations.fetch_all }}</button>
       {{ /if }}
     </div>
   </header>

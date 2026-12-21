@@ -173,6 +173,25 @@ Deno.test("reader localizes the redesigned interface", async () => {
   assertStringIncludes(germanHtml, '<html lang="de"');
   assertStringIncludes(germanHtml, "Einstellungen");
   assertStringIncludes(germanHtml, 'value="de" selected');
+  assertStringIncludes(germanHtml, "Hinzufügen");
+  assertStringIncludes(germanHtml, 'placeholder="Feed-URL einfügen…');
+  assertStringIncludes(germanHtml, "Seitenleiste ausblenden");
+
+  const germanFirstRun = await handler.fetch(
+    new Request("http://localhost/", {
+      headers: { "accept-language": "de" },
+    }),
+    handlerInfo,
+  );
+  assertStringIncludes(await germanFirstRun.text(), "Abonnieren");
+
+  const germanSources = await handler.fetch(
+    new Request("http://localhost/sources", {
+      headers: { "accept-language": "de" },
+    }),
+    handlerInfo,
+  );
+  assertStringIncludes(await germanSources.text(), "0 Feeds · 0 Einträge");
 
   const selectLocale = await handler.fetch(
     new Request("https://localhost/locale", {

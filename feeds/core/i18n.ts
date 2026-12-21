@@ -14,6 +14,9 @@ export type ReaderTranslations = {
   import: string;
   export: string;
   language: string;
+  from: string;
+  source: string;
+  paste_feed_url: string;
   save_language: string;
   item: string;
   items: string;
