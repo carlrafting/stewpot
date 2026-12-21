@@ -148,11 +148,13 @@ Deno.test("reader localizes the redesigned interface", async () => {
     "Flödeskällor",
   );
 
-  for (const [locale, expected] of [
-    ["de", "Feed-Quellen"],
-    ["fr", "Sources de flux"],
-    ["es", "Fuentes de feeds"],
-  ] as const) {
+  for (
+    const [locale, expected] of [
+      ["de", "Feed-Quellen"],
+      ["fr", "Sources de flux"],
+      ["es", "Fuentes de feeds"],
+    ] as const
+  ) {
     const localized = await handler.fetch(
       new Request(`http://localhost/locales/${locale}.json`),
       handlerInfo,
@@ -162,7 +164,7 @@ Deno.test("reader localizes the redesigned interface", async () => {
   }
 
   const german = await handler.fetch(
-    new Request("http://localhost/", {
+    new Request("http://localhost/settings", {
       headers: { "accept-language": "de-DE,de;q=0.9,en;q=0.8" },
     }),
     handlerInfo,
@@ -170,7 +172,7 @@ Deno.test("reader localizes the redesigned interface", async () => {
   const germanHtml = await german.text();
   assertStringIncludes(germanHtml, '<html lang="de"');
   assertStringIncludes(germanHtml, "Einstellungen");
-  assertStringIncludes(germanHtml, "value=\"de\" selected");
+  assertStringIncludes(germanHtml, 'value="de" selected');
 
   const selectLocale = await handler.fetch(
     new Request("https://localhost/locale", {

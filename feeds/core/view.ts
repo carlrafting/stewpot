@@ -130,9 +130,7 @@ export function dayLabel(
   const day = formatDay(date, now, locale);
   if (diff === 0 || diff === 1) {
     const relative = locale === "en"
-      ? diff === 0
-        ? "Today"
-        : "Yesterday"
+      ? diff === 0 ? "Today" : "Yesterday"
       : new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(
         -diff,
         "day",
@@ -398,9 +396,7 @@ export function toSourceView(
     format: feed.format,
     swatch: swatches[index % swatches.length],
     itemCount: items.length,
-    fetched: fetchedAt
-      ? formatDateTime(fetchedAt, now, locale)
-      : undefined,
+    fetched: fetchedAt ? formatDateTime(fetchedAt, now, locale) : undefined,
     fetchedAgo: fetchedAt ? timeAgo(fetchedAt, now, locale) : undefined,
     state: "ok",
     stateLabel: "",

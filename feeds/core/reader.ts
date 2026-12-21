@@ -615,7 +615,9 @@ export async function app(
         });
       }
 
-      if (url.pathname.startsWith("/locales/") && url.pathname.endsWith(".json")) {
+      if (
+        url.pathname.startsWith("/locales/") && url.pathname.endsWith(".json")
+      ) {
         const locale = url.pathname.slice("/locales/".length, -".json".length);
         if (isReaderLocale(locale)) {
           return new Response(localeMessages[locale], {
