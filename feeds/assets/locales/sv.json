@@ -117,5 +117,8 @@
   "showing_newest": "Visar de nyaste {shown} av {total} inläggen.",
   "undated": "Odaterat",
   "minutes_read": "{minutes} min läsning",
+  "nothing_open": "inget öppet",
+  "pick_item_to_read": "Välj ett inlägg att läsa här.",
+  "move_items": "flytta",
   "hide": "dölj"
 }

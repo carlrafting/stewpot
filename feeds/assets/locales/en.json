@@ -117,5 +117,8 @@
   "showing_newest": "Showing the newest {shown} of {total} items.",
   "undated": "Undated",
   "minutes_read": "{minutes} min read",
+  "nothing_open": "nothing open",
+  "pick_item_to_read": "Pick an item to read it here.",
+  "move_items": "move",
   "hide": "hide"
 }

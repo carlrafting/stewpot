@@ -13,10 +13,10 @@
   {{ if open.next }}<a class="btn primary" href="{{ open.next }}" rel="next" title="{{ translations.next_item }} (j)">{{ translations.next }} →</a>{{ /if }}
 </nav>
 {{ else }}
-<div class="bar bar-empty"><span class="r"><button type="button" class="btn panel-toggle" data-toggle="reader" title="Hide reading pane (\)">hide <kbd>\</kbd></button></span></div>
+<div class="bar bar-empty"><span class="r"><button type="button" class="btn panel-toggle" data-toggle="reader" title="{{ translations.hide_reader }} (\)">{{ translations.hide }} <kbd>\</kbd></button></span></div>
 <div class="nothing">
-  <div class="box">nothing open</div>
-  <p>Pick an item to read it here.</p>
-  <p class="keys"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>o</kbd> open original · <kbd>\</kbd> {{ translations.hide_reader }} · <kbd>[</kbd> {{ translations.hide_sidebar }}</p>
+  <div class="box">{{ translations.nothing_open }}</div>
+  <p>{{ translations.pick_item_to_read }}</p>
+  <p class="keys"><kbd>j</kbd> <kbd>k</kbd> {{ translations.move_items }} · <kbd>o</kbd> {{ translations.open_original }} · <kbd>\</kbd> {{ translations.hide_reader }} · <kbd>[</kbd> {{ translations.hide_sidebar }}</p>
 </div>
 {{ /if }}

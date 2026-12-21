@@ -125,6 +125,9 @@ export type ReaderTranslations = {
   showing_newest: string;
   undated: string;
   minutes_read: string;
+  nothing_open: string;
+  pick_item_to_read: string;
+  move_items: string;
   hide: string;
 };
 

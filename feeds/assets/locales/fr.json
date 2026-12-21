@@ -117,5 +117,8 @@
   "showing_newest": "Affichage des {shown} articles les plus récents sur {total}.",
   "undated": "Sans date",
   "minutes_read": "{minutes} min de lecture",
+  "nothing_open": "Rien d’ouvert",
+  "pick_item_to_read": "Choisissez un article à lire ici.",
+  "move_items": "naviguer",
   "hide": "Masquer"
 }

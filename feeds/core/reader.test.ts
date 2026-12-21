@@ -193,6 +193,22 @@ Deno.test("reader localizes the redesigned interface", async () => {
   );
   assertStringIncludes(await germanSources.text(), "0 Feeds · 0 Einträge");
 
+  const germanPane = await handler.fetch(
+    new Request("http://localhost/pane", {
+      headers: { "accept-language": "de" },
+    }),
+    handlerInfo,
+  );
+  const germanPaneHtml = await germanPane.text();
+  assertStringIncludes(germanPaneHtml, "Nichts geöffnet");
+  assertStringIncludes(
+    germanPaneHtml,
+    "Wähle einen Eintrag aus, um ihn hier zu lesen.",
+  );
+  assertStringIncludes(germanPaneHtml, "Lesebereich ausblenden");
+  assertStringIncludes(germanPaneHtml, "Seitenleiste ausblenden");
+  assertStringIncludes(germanPaneHtml, "navigieren");
+
   const selectLocale = await handler.fetch(
     new Request("https://localhost/locale", {
       method: "POST",
