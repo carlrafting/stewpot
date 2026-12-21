@@ -16,5 +16,6 @@
   <div class="ft">
     <a href="/?source={{ encodeURIComponent(source.id) }}">read {{ String(source.itemCount) }} →</a>
     <button type="button" class="link" data-fetch="{{ source.id }}">{{ source.state === "failed" ? "retry" : "fetch" }}</button>
+    <button type="button" class="link" data-unsubscribe="{{ source.id }}" data-host="{{ source.hostname }}">{{ translations.unsubscribe }}</button>
   </div>
 </article>

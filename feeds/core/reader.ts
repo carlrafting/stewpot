@@ -488,6 +488,40 @@ export async function app(
         }
       }
 
+      if (url.pathname === "/unsubscribe") {
+        if (request.method !== "POST") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { allow: "POST" },
+          });
+        }
+
+        const body = await request.json().catch(() => undefined) as
+          | { id?: unknown }
+          | undefined;
+        if (!body) {
+          return jsonResponse(400, { error: "invalid JSON body" });
+        }
+        if (typeof body.id !== "string" || !body.id) {
+          return jsonResponse(400, { error: "feed id is required" });
+        }
+
+        const feed = feeds.find((entry) => entry.id === body.id);
+        if (!feed) return jsonResponse(404, { error: "feed not found" });
+
+        try {
+          const updatedFeeds = feeds.filter((entry) => entry.id !== feed.id);
+          await store.saveFeeds(updatedFeeds);
+          feeds.splice(0, feeds.length, ...updatedFeeds);
+          await store.removeItems(feed.id);
+          fetchStates.delete(feed.id);
+          return jsonResponse(200, { feedId: feed.id });
+        } catch (error) {
+          console.error(`failed to unsubscribe from feed ${feed.id}`, error);
+          return jsonResponse(500, { error: "failed to unsubscribe" });
+        }
+      }
+
       if (url.pathname === "/export.opml") {
         if (request.method !== "GET" && request.method !== "HEAD") {
           return new Response("Method Not Allowed", {
