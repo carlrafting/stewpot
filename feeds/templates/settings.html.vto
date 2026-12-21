@@ -12,8 +12,11 @@
               <label class="visually-hidden" for="locale">{{ translations.language }}</label>
               <span class="locale-select">
                 <select id="locale" name="locale">
-                  <option value="en"{{ if isEnglish }} selected{{ /if }}>English</option>
-                  <option value="sv"{{ if isSwedish }} selected{{ /if }}>Svenska</option>
+                  <option value="en"{{ if locale === "en" }} selected{{ /if }}>English</option>
+                  <option value="sv"{{ if locale === "sv" }} selected{{ /if }}>Svenska</option>
+                  <option value="de"{{ if locale === "de" }} selected{{ /if }}>Deutsch</option>
+                  <option value="fr"{{ if locale === "fr" }} selected{{ /if }}>Français</option>
+                  <option value="es"{{ if locale === "es" }} selected{{ /if }}>Español</option>
                 </select>
               </span>
               <button type="submit" class="btn">{{ translations.save_language }}</button>

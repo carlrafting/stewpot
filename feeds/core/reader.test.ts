@@ -120,34 +120,62 @@ Deno.test("reader localizes the redesigned interface", async () => {
     "Flödeskällor",
   );
 
+  for (const [locale, expected] of [
+    ["de", "Feed-Quellen"],
+    ["fr", "Sources de flux"],
+    ["es", "Fuentes de feeds"],
+  ] as const) {
+    const localized = await handler.fetch(
+      new Request(`http://localhost/locales/${locale}.json`),
+      handlerInfo,
+    );
+    assertEquals(localized.status, 200);
+    assertEquals((await localized.json()).feed_sources, expected);
+  }
+
+  const german = await handler.fetch(
+    new Request("http://localhost/", {
+      headers: { "accept-language": "de-DE,de;q=0.9,en;q=0.8" },
+    }),
+    handlerInfo,
+  );
+  const germanHtml = await german.text();
+  assertStringIncludes(germanHtml, '<html lang="de"');
+  assertStringIncludes(germanHtml, "Einstellungen");
+  assertStringIncludes(germanHtml, "value=\"de\" selected");
+
   const selectLocale = await handler.fetch(
     new Request("https://localhost/locale", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: "locale=sv",
+      body: "locale=fr",
     }),
     handlerInfo,
   );
   assertEquals(selectLocale.status, 303);
   assertEquals(selectLocale.headers.get("location"), "/");
+  assertStringIncludes(
+    selectLocale.headers.get("set-cookie") ?? "",
+    "feeds-locale=fr",
+  );
   assertStringIncludes(selectLocale.headers.get("set-cookie") ?? "", "Secure");
 
   const persisted = await handler.fetch(
     new Request("http://localhost/", {
       headers: {
-        cookie: "feeds-locale=sv",
+        cookie: "feeds-locale=fr",
         "accept-language": "en",
       },
     }),
     handlerInfo,
   );
-  assertStringIncludes(await persisted.text(), '<html lang="sv"');
+  assertStringIncludes(await persisted.text(), '<html lang="fr"');
 
   const unsupported = await handler.fetch(
     new Request("http://localhost/locale", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: "locale=fr",
+      body: "locale=it",
     }),
     handlerInfo,
   );

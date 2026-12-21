@@ -12,6 +12,7 @@ import {
 } from "./main.ts";
 import {
   getTranslations,
+  isReaderLocale,
   localeCookie,
   type ReaderLocale,
   resolveReaderLocale,
@@ -144,8 +145,13 @@ export async function app(
   const themeJs = await fetchFile("../assets/theme.js");
   const icon = await fetchFile("../assets/rss-icon.svg");
   const mark = await fetchFile("../assets/stewpot-mark.svg");
-  const localeEn = await fetchFile("../assets/locales/en.json");
-  const localeSv = await fetchFile("../assets/locales/sv.json");
+  const localeMessages: Record<ReaderLocale, string> = {
+    en: await fetchFile("../assets/locales/en.json"),
+    sv: await fetchFile("../assets/locales/sv.json"),
+    de: await fetchFile("../assets/locales/de.json"),
+    fr: await fetchFile("../assets/locales/fr.json"),
+    es: await fetchFile("../assets/locales/es.json"),
+  };
   const templates = vento({
     includes: new UrlLoader(new URL("../templates/", import.meta.url)),
     autoescape: true,
@@ -310,8 +316,6 @@ export async function app(
       ...data,
       locale,
       translations,
-      isEnglish: locale === "en",
-      isSwedish: locale === "sv",
     });
     const headers = new Headers(htmlContentType);
     headers.set("content-security-policy", contentSecurityPolicy);
@@ -480,7 +484,7 @@ export async function app(
 
         const form = await request.formData().catch(() => undefined);
         const locale = form?.get("locale");
-        if (locale !== "en" && locale !== "sv") {
+        if (!isReaderLocale(locale)) {
           return new Response("Unsupported locale", { status: 400 });
         }
         const headers = new Headers({
@@ -589,12 +593,13 @@ export async function app(
         });
       }
 
-      if (url.pathname === "/locales/en.json") {
-        return new Response(localeEn, { headers: localeContentType });
-      }
-
-      if (url.pathname === "/locales/sv.json") {
-        return new Response(localeSv, { headers: localeContentType });
+      if (url.pathname.startsWith("/locales/") && url.pathname.endsWith(".json")) {
+        const locale = url.pathname.slice("/locales/".length, -".json".length);
+        if (isReaderLocale(locale)) {
+          return new Response(localeMessages[locale], {
+            headers: localeContentType,
+          });
+        }
       }
 
       const isRead = request.method === "GET" || request.method === "HEAD";

@@ -1,7 +1,10 @@
 import en from "../assets/locales/en.json" with { type: "json" };
 import sv from "../assets/locales/sv.json" with { type: "json" };
+import de from "../assets/locales/de.json" with { type: "json" };
+import fr from "../assets/locales/fr.json" with { type: "json" };
+import es from "../assets/locales/es.json" with { type: "json" };
 
-export type ReaderLocale = "en" | "sv";
+export type ReaderLocale = "en" | "sv" | "de" | "fr" | "es";
 
 export type ReaderTranslations = {
   feed_sources: string;
@@ -120,7 +123,18 @@ export type ReaderTranslations = {
   hide: string;
 };
 
-const translations: Record<ReaderLocale, ReaderTranslations> = { en, sv };
+const translations: Record<ReaderLocale, ReaderTranslations> = {
+  en,
+  sv,
+  de,
+  fr,
+  es,
+};
+
+export function isReaderLocale(locale: unknown): locale is ReaderLocale {
+  return locale === "en" || locale === "sv" || locale === "de" ||
+    locale === "fr" || locale === "es";
+}
 
 export function getTranslations(locale: ReaderLocale): ReaderTranslations {
   return translations[locale];
@@ -132,7 +146,7 @@ export function resolveReaderLocale(request: Request): ReaderLocale {
     .map((cookie) => cookie.trim())
     .find((cookie) => cookie.startsWith("feeds-locale="))
     ?.slice("feeds-locale=".length);
-  if (cookieLocale === "en" || cookieLocale === "sv") return cookieLocale;
+  if (isReaderLocale(cookieLocale)) return cookieLocale;
 
   const preferred = (request.headers.get("accept-language") ?? "")
     .split(",")
@@ -152,9 +166,11 @@ export function resolveReaderLocale(request: Request): ReaderLocale {
     .sort((a, b) => b.quality - a.quality || a.index - b.index);
 
   const firstSupported = preferred.find((entry) =>
-    entry.language === "en" || entry.language === "sv"
+    isReaderLocale(entry.language)
   );
-  return firstSupported?.language === "sv" ? "sv" : "en";
+  return firstSupported && isReaderLocale(firstSupported.language)
+    ? firstSupported.language
+    : "en";
 }
 
 export function localeCookie(locale: ReaderLocale, secure: boolean): string {

@@ -13,7 +13,15 @@ Deno.test("reader locale follows the best supported Accept-Language preference",
   assertEquals(
     resolveReaderLocale(
       new Request("https://example.com/", {
-        headers: { "accept-language": "de, en;q=0.9, sv;q=0.8" },
+        headers: { "accept-language": "es-MX, fr;q=0.9, en;q=0.8" },
+      }),
+    ),
+    "es",
+  );
+  assertEquals(
+    resolveReaderLocale(
+      new Request("https://example.com/", {
+        headers: { "accept-language": "it, en;q=0.9" },
       }),
     ),
     "en",
@@ -47,8 +55,18 @@ Deno.test("reader locale cookie overrides the browser language", () => {
 
 Deno.test("reader locale provides translated labels and a secure preference cookie", () => {
   assertEquals(getTranslations("sv").feed_sources, "Flödeskällor");
+  assertEquals(getTranslations("de").feed_sources, "Feed-Quellen");
+  assertEquals(getTranslations("fr").feed_sources, "Sources de flux");
+  assertEquals(getTranslations("es").feed_sources, "Fuentes de feeds");
   assertEquals(
     localeCookie("sv", true),
     "feeds-locale=sv; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly; Secure",
   );
+});
+
+Deno.test("reader locale bundles contain the same translation keys", () => {
+  const englishKeys = Object.keys(getTranslations("en")).sort();
+  for (const locale of ["de", "fr", "es"] as const) {
+    assertEquals(Object.keys(getTranslations(locale)).sort(), englishKeys);
+  }
 });
