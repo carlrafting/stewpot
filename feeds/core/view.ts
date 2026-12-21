@@ -96,6 +96,14 @@ const dayDiff = (date: Date, now: Date) =>
     (startOfDay(now).getTime() - startOfDay(date).getTime()) / 86_400_000,
   );
 
+const sameYear = (date: Date, now: Date, locale: ReaderLocale): boolean => {
+  if (locale !== "fa" && locale !== "ar") {
+    return date.getFullYear() === now.getFullYear();
+  }
+  const formatter = new Intl.DateTimeFormat(locale, { year: "numeric" });
+  return formatter.format(date) === formatter.format(now);
+};
+
 /** Formats a date in the reader's locale. */
 export function formatDay(
   date: Date,
@@ -115,7 +123,7 @@ export function formatDay(
     day: "numeric",
     month: "short",
   };
-  if (date.getFullYear() !== now.getFullYear()) options.year = "numeric";
+  if (!sameYear(date, now, locale)) options.year = "numeric";
   return new Intl.DateTimeFormat(locale, options).format(date);
 }
 
@@ -161,7 +169,7 @@ export function shortDate(
   const options: Intl.DateTimeFormatOptions = diff > 0 && diff < 7
     ? { weekday: "short" }
     : { day: "numeric", month: "short" };
-  if (!(diff > 0 && diff < 7) && date.getFullYear() !== now.getFullYear()) {
+  if (!(diff > 0 && diff < 7) && !sameYear(date, now, locale)) {
     options.year = "numeric";
   }
   return new Intl.DateTimeFormat(locale, options).format(date);
@@ -219,7 +227,7 @@ function formatDateTime(
     minute: "2-digit",
     hourCycle: "h23",
   };
-  if (date.getFullYear() !== now.getFullYear()) options.year = "numeric";
+  if (!sameYear(date, now, locale)) options.year = "numeric";
   return new Intl.DateTimeFormat(locale, options).format(date);
 }
 

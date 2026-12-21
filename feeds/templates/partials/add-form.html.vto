@@ -1,5 +1,5 @@
 <form class="add" action="/subscribe" method="post" data-subscribe>
   <label class="visually-hidden" for="add-url{{ id ?? "" }}">{{ translations.feed_or_site_address }}</label>
-  <input id="add-url{{ id ?? "" }}" name="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="{{ translations.paste_feed_url }}" required>
+  <input id="add-url{{ id ?? "" }}" name="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="{{ translations.paste_feed_url }}" dir="auto" required>
   <button type="submit">{{ label ?? translations.add_feed }}</button>
 </form>

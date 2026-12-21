@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ locale }}">
+<html lang="{{ locale === "zh" ? "zh-Hans" : locale === "pt" ? "pt-BR" : locale }}" dir="{{ locale === "ar" || locale === "fa" ? "rtl" : "ltr" }}">
 <head>
   <meta charset="utf-8">
   <meta name="referrer" content="no-referrer">
@@ -8,9 +8,9 @@
 </head>
 <body>
   <article>
-    <h1>{{ title }}</h1>
+    <h1 dir="auto">{{ title }}</h1>
     {{ if meta }}<p class="by">{{ meta }}</p>{{ /if }}
-    <div class="body"><!-- stewpot-article-content --></div>
+    <div class="body" dir="auto"><!-- stewpot-article-content --></div>
   </article>
 </body>
 </html>

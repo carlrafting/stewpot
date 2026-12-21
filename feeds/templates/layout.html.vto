@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ locale }}" data-theme="auto">
+<html lang="{{ locale === "zh" ? "zh-Hans" : locale === "pt" ? "pt-BR" : locale }}" dir="{{ locale === "ar" || locale === "fa" ? "rtl" : "ltr" }}" data-theme="auto">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="/stewpot-mark.svg" type="image/svg+xml">

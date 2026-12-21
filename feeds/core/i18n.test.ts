@@ -21,6 +21,22 @@ Deno.test("reader locale follows the best supported Accept-Language preference",
   assertEquals(
     resolveReaderLocale(
       new Request("https://example.com/", {
+        headers: { "accept-language": "nl-NL,nl;q=0.9,en;q=0.8" },
+      }),
+    ),
+    "nl",
+  );
+  assertEquals(
+    resolveReaderLocale(
+      new Request("https://example.com/", {
+        headers: { "accept-language": "pt-BR,pt;q=0.9,en;q=0.8" },
+      }),
+    ),
+    "pt",
+  );
+  assertEquals(
+    resolveReaderLocale(
+      new Request("https://example.com/", {
         headers: { "accept-language": "it, en;q=0.9" },
       }),
     ),
@@ -66,7 +82,70 @@ Deno.test("reader locale provides translated labels and a secure preference cook
 
 Deno.test("reader locale bundles contain the same translation keys", () => {
   const englishKeys = Object.keys(getTranslations("en")).sort();
-  for (const locale of ["de", "fr", "es"] as const) {
+  for (
+    const locale of [
+      "de",
+      "fr",
+      "es",
+      "zh",
+      "ru",
+      "fi",
+      "ja",
+      "ar",
+      "fa",
+      "hi",
+      "nl",
+      "pt",
+    ] as const
+  ) {
     assertEquals(Object.keys(getTranslations(locale)).sort(), englishKeys);
+    for (const key of englishKeys) {
+      const english =
+        getTranslations("en")[key as keyof ReturnType<typeof getTranslations>];
+      const translated = getTranslations(
+        locale,
+      )[key as keyof ReturnType<typeof getTranslations>];
+      assertEquals(
+        [...translated.matchAll(/\{\w+\}/g)].map((match) => match[0]).sort(),
+        [...english.matchAll(/\{\w+\}/g)].map((match) => match[0]).sort(),
+        `${locale}: ${key}`,
+      );
+    }
+  }
+});
+
+Deno.test("reader resolves new browser languages and saved preferences", () => {
+  for (
+    const locale of [
+      "zh",
+      "ru",
+      "fi",
+      "ja",
+      "ar",
+      "fa",
+      "hi",
+      "nl",
+      "pt",
+    ] as const
+  ) {
+    assertEquals(
+      resolveReaderLocale(
+        new Request("https://example.com/", {
+          headers: { "accept-language": `${locale}-XX,en;q=0.8` },
+        }),
+      ),
+      locale,
+    );
+    assertEquals(
+      resolveReaderLocale(
+        new Request("https://example.com/", {
+          headers: {
+            cookie: `feeds-locale=${locale}`,
+            "accept-language": "en",
+          },
+        }),
+      ),
+      locale,
+    );
   }
 });
