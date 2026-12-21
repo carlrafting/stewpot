@@ -48,6 +48,7 @@ Deno.test("reader renders feeds and escapes feed content", async () => {
       feed: feed.id,
       title: "<script>unsafe</script>",
       url: "https://example.com/article",
+      published: "2026-01-15T12:00:00.000Z",
       content: null,
     }];
     const itemsDirectory = join(directory, "items");
@@ -88,6 +89,33 @@ Deno.test("reader renders feeds and escapes feed content", async () => {
     assertStringIncludes(
       response.headers.get("content-security-policy") ?? "",
       "script-src 'self'",
+    );
+
+    const article = await handler.fetch(
+      new Request(
+        "http://localhost/article?item=feed-1%2Fitem-1",
+        { headers: { "accept-language": "fr" } },
+      ),
+      handlerInfo,
+    );
+    const articleHtml = await article.text();
+    assertStringIncludes(articleHtml, '<html lang="fr">');
+    assertStringIncludes(article.headers.get("vary") ?? "", "Cookie");
+    const articleDate = new Date("2026-01-15T12:00:00.000Z");
+    const dateOptions: Intl.DateTimeFormatOptions = {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    };
+    if (articleDate.getFullYear() !== new Date().getFullYear()) {
+      dateOptions.year = "numeric";
+    }
+    assertStringIncludes(
+      articleHtml,
+      new Intl.DateTimeFormat("fr", dateOptions).format(articleDate),
     );
   } finally {
     await Deno.remove(directory, { recursive: true });

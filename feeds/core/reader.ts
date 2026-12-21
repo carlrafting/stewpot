@@ -189,6 +189,7 @@ export async function app(
   const snapshot = async (
     now = new Date(),
     only?: FeedData[],
+    locale: ReaderLocale = "en",
   ): Promise<Snapshot> => {
     const ids = only && new Set(only.map((feed) => feed.id));
     const selected = feeds
@@ -209,21 +210,39 @@ export async function app(
       for (const item of await store.loadItems(feed.id)) {
         // Items keep the feed they were loaded for, even if stored without it.
         const key = itemKey({ feed: feed.id, id: item.id });
-        const view = toItemView(item, feed, swatch, now, cache.text(item));
+        const view = toItemView(
+          item,
+          feed,
+          swatch,
+          now,
+          cache.text(item),
+          locale,
+        );
         view.key = key;
         items.set(key, { item, feed, view });
         feedViews.push(view);
       }
       views.push(...feedViews);
       sources.push(
-        toSourceView(feed, index, feedViews, fetchStates.get(feed.id), now),
+        toSourceView(
+          feed,
+          index,
+          feedViews,
+          fetchStates.get(feed.id),
+          now,
+          locale,
+        ),
       );
       cache.commit();
     }
     return { sources, items, views };
   };
 
-  const common = (data: Snapshot, now = new Date()) => {
+  const common = (
+    data: Snapshot,
+    now = new Date(),
+    locale: ReaderLocale = "en",
+  ) => {
     const fetched = feeds
       .map((feed) => parseDate(feed.fetch_timestamp)?.getTime() ?? 0)
       .reduce((a, b) => Math.max(a, b), 0);
@@ -232,7 +251,9 @@ export async function app(
       version: denoConfig.version,
       sources: data.sources,
       itemTotal: data.views.length,
-      lastFetchedAgo: fetched ? timeAgo(new Date(fetched), now) : undefined,
+      lastFetchedAgo: fetched
+        ? timeAgo(new Date(fetched), now, locale)
+        : undefined,
       info,
     };
   };
@@ -242,7 +263,7 @@ export async function app(
     only?: FeedData[],
     locale: ReaderLocale = "en",
   ) => {
-    const { sources } = await snapshot(new Date(), only);
+    const { sources } = await snapshot(new Date(), only, locale);
     const ids = only && new Set(only.map((feed) => feed.id));
     return (await templates.run("partials/source-cards.html.vto", {
       sources: ids ? sources.filter((source) => ids.has(source.id)) : sources,
@@ -252,8 +273,9 @@ export async function app(
   };
 
   /** Data for the river page and its reading pane. */
-  const riverData = async (url: URL) => {
-    const data = await snapshot();
+  const riverData = async (url: URL, locale: ReaderLocale) => {
+    const now = new Date();
+    const data = await snapshot(now, undefined, locale);
     const sourceId = url.searchParams.get("source");
     const current = sourceId
       ? data.sources.find((source) => source.id === sourceId)
@@ -290,9 +312,9 @@ export async function app(
       };
     }
     return {
-      ...common(data),
+      ...common(data, now, locale),
       current,
-      groups: groupByDay(shown),
+      groups: groupByDay(shown, now, locale),
       shown: shown.length,
       truncated: shown.length < all.length,
       selected: entry ? key : undefined,
@@ -605,13 +627,20 @@ export async function app(
       const isRead = request.method === "GET" || request.method === "HEAD";
 
       if (url.pathname === "/article" && isRead) {
-        const data = await riverData(url);
+        const locale = resolveReaderLocale(request);
+        const data = await riverData(url, locale);
         if (!data.open) return new Response("Not Found", { status: 404 });
 
         const { item, view } = data.open;
+        const translations = getTranslations(locale);
         const meta = [
           view.longDate,
-          view.minutes ? `${view.minutes} min read` : "",
+          view.minutes
+            ? translations.minutes_read.replace(
+              "{minutes}",
+              String(view.minutes),
+            )
+            : "",
         ].filter(Boolean).join(" · ");
         const base = item.url && /^https?:/i.test(item.url)
           ? item.url
@@ -620,6 +649,7 @@ export async function app(
           base,
           title: view.title,
           meta,
+          locale,
         });
         const marker = "<!-- stewpot-article-content -->";
         const styleMarker = "/* stewpot-article-css */";
@@ -645,13 +675,14 @@ export async function app(
         const headers = new Headers(htmlContentType);
         headers.set("content-security-policy", articleContentSecurityPolicy);
         headers.set("referrer-policy", "no-referrer");
+        headers.set("vary", "Accept-Language, Cookie");
         if (auth) headers.set("cache-control", "no-store");
         return new Response(html, { headers });
       }
 
       if (url.pathname === "/" && isRead) {
-        const data = await riverData(url);
         const locale = resolveReaderLocale(request);
+        const data = await riverData(url, locale);
         const translations = getTranslations(locale);
         return await page(
           "reader.html.vto",
@@ -675,8 +706,8 @@ export async function app(
       }
 
       if (url.pathname === "/pane" && isRead) {
-        const data = await riverData(url);
         const locale = resolveReaderLocale(request);
+        const data = await riverData(url, locale);
         const result = await templates.run("partials/pane.html.vto", {
           ...data,
           locale,
@@ -684,7 +715,10 @@ export async function app(
         });
         return new Response(result.content, {
           status: data.open ? 200 : 404,
-          headers: htmlContentType,
+          headers: {
+            ...htmlContentType,
+            vary: "Accept-Language, Cookie",
+          },
         });
       }
 

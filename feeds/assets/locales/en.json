@@ -112,5 +112,7 @@
   "source_empty_valid": "The feed is valid but empty. New posts show up here and in Everything after the next fetch.",
   "nothing_to_read_lede": "Your sources haven't been fetched yet, or have no posts. Fetch all to fill the river.",
   "showing_newest": "Showing the newest {shown} of {total} items.",
+  "undated": "Undated",
+  "minutes_read": "{minutes} min read",
   "hide": "hide"
 }

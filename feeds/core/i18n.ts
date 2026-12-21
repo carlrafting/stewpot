@@ -120,6 +120,8 @@ export type ReaderTranslations = {
   source_empty_valid: string;
   nothing_to_read_lede: string;
   showing_newest: string;
+  undated: string;
+  minutes_read: string;
   hide: string;
 };
 

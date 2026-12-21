@@ -112,5 +112,7 @@
   "source_empty_valid": "El feed es válido, pero está vacío. Los nuevos artículos aparecerán aquí y en Todo tras la próxima actualización.",
   "nothing_to_read_lede": "Tus fuentes todavía no se han actualizado o no tienen artículos. Actualízalas todas para llenar el río.",
   "showing_newest": "Se muestran los {shown} artículos más recientes de {total}.",
+  "undated": "Sin fecha",
+  "minutes_read": "{minutes} min de lectura",
   "hide": "Ocultar"
 }

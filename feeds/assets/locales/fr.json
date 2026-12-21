@@ -112,5 +112,7 @@
   "source_empty_valid": "Le flux est valide, mais vide. Les nouveaux articles apparaîtront ici et dans Tout après la prochaine récupération.",
   "nothing_to_read_lede": "Vos sources n’ont pas encore été récupérées ou ne contiennent aucun article. Récupérez tout pour remplir la rivière.",
   "showing_newest": "Affichage des {shown} articles les plus récents sur {total}.",
+  "undated": "Sans date",
+  "minutes_read": "{minutes} min de lecture",
   "hide": "Masquer"
 }
