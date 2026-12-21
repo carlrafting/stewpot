@@ -5,6 +5,7 @@
  * @module
  */
 import type { FeedData, FeedItem } from "./main.ts";
+import { getTranslations, type ReaderLocale } from "./i18n.ts";
 
 /** Swatch colours, assigned to sources in subscription order. */
 export const swatches = [
@@ -95,42 +96,94 @@ const dayDiff = (date: Date, now: Date) =>
     (startOfDay(now).getTime() - startOfDay(date).getTime()) / 86_400_000,
   );
 
-/** "Tue 15 Dec", with the year when it isn't the current one. */
-export function formatDay(date: Date, now = new Date()): string {
-  const day = `${weekdays[date.getDay()]} ${date.getDate()} ${
-    months[date.getMonth()]
-  }`;
-  return date.getFullYear() === now.getFullYear()
-    ? day
-    : `${day} ${date.getFullYear()}`;
+/** Formats a date in the reader's locale. */
+export function formatDay(
+  date: Date,
+  now = new Date(),
+  locale: ReaderLocale = "en",
+): string {
+  if (locale === "en") {
+    const day = `${weekdays[date.getDay()]} ${date.getDate()} ${
+      months[date.getMonth()]
+    }`;
+    return date.getFullYear() === now.getFullYear()
+      ? day
+      : `${day} ${date.getFullYear()}`;
+  }
+  const options: Intl.DateTimeFormatOptions = {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  };
+  if (date.getFullYear() !== now.getFullYear()) options.year = "numeric";
+  return new Intl.DateTimeFormat(locale, options).format(date);
 }
 
-/** Day heading for the river: "Today · Tue 15 Dec". */
-export function dayLabel(date: Date | undefined, now = new Date()): string {
-  if (!date) return "Undated";
+/** Day heading for the river, localized to the reader's language. */
+export function dayLabel(
+  date: Date | undefined,
+  now = new Date(),
+  locale: ReaderLocale = "en",
+): string {
+  if (!date) return getTranslations(locale).undated;
   const diff = dayDiff(date, now);
-  const day = formatDay(date, now);
-  if (diff === 0) return `Today · ${day}`;
-  if (diff === 1) return `Yesterday · ${day}`;
+  const day = formatDay(date, now, locale);
+  if (diff === 0 || diff === 1) {
+    const relative = locale === "en"
+      ? diff === 0 ? "Today" : "Yesterday"
+      : new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(
+        -diff,
+        "day",
+      );
+    return `${relative} · ${day}`;
+  }
   return day;
 }
 
-/** Short date for lists: "20:41" today, "mon" this week, else "3 dec". */
-export function shortDate(date: Date | undefined, now = new Date()): string {
+/** Short date for lists, formatted in the reader's locale. */
+export function shortDate(
+  date: Date | undefined,
+  now = new Date(),
+  locale: ReaderLocale = "en",
+): string {
   if (!date) return "";
   const diff = dayDiff(date, now);
-  if (diff === 0) return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  if (diff > 0 && diff < 7) return weekdays[date.getDay()].toLowerCase();
-  const day = `${date.getDate()} ${months[date.getMonth()].toLowerCase()}`;
-  return date.getFullYear() === now.getFullYear()
-    ? day
-    : `${day} ${date.getFullYear()}`;
+  if (diff === 0) return formatTime(date, locale);
+  if (locale === "en") {
+    if (diff > 0 && diff < 7) {
+      return weekdays[date.getDay()].toLowerCase();
+    }
+    const day = `${date.getDate()} ${months[date.getMonth()].toLowerCase()}`;
+    return date.getFullYear() === now.getFullYear()
+      ? day
+      : `${day} ${date.getFullYear()}`;
+  }
+  const options: Intl.DateTimeFormatOptions = diff > 0 && diff < 7
+    ? { weekday: "short" }
+    : { day: "numeric", month: "short" };
+  if (!(diff > 0 && diff < 7) && date.getFullYear() !== now.getFullYear()) {
+    options.year = "numeric";
+  }
+  return new Intl.DateTimeFormat(locale, options).format(date);
 }
 
-/** "4 min ago", "3 h ago", "2 days ago". */
-export function timeAgo(date: Date | undefined, now = new Date()): string {
+/** Relative time formatted in the reader's locale. */
+export function timeAgo(
+  date: Date | undefined,
+  now = new Date(),
+  locale: ReaderLocale = "en",
+): string {
   if (!date) return "";
   const seconds = Math.max(0, (now.getTime() - date.getTime()) / 1000);
+  if (locale !== "en") {
+    const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    if (seconds < 60) return relative.format(0, "second");
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return relative.format(-minutes, "minute");
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return relative.format(-hours, "hour");
+    return relative.format(-Math.floor(hours / 24), "day");
+  }
   if (seconds < 60) return "just now";
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes} min ago`;
@@ -138,6 +191,36 @@ export function timeAgo(date: Date | undefined, now = new Date()): string {
   if (hours < 24) return `${hours} h ago`;
   const days = Math.floor(hours / 24);
   return days === 1 ? "1 day ago" : `${days} days ago`;
+}
+
+function formatTime(date: Date, locale: ReaderLocale): string {
+  return locale === "en"
+    ? `${pad(date.getHours())}:${pad(date.getMinutes())}`
+    : new Intl.DateTimeFormat(locale, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(date);
+}
+
+function formatDateTime(
+  date: Date,
+  now: Date,
+  locale: ReaderLocale,
+): string {
+  if (locale === "en") {
+    return `${formatDay(date, now, locale)}, ${formatTime(date, locale)}`;
+  }
+  const options: Intl.DateTimeFormatOptions = {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  };
+  if (date.getFullYear() !== now.getFullYear()) options.year = "numeric";
+  return new Intl.DateTimeFormat(locale, options).format(date);
 }
 
 const entities: Record<string, string> = {
@@ -235,6 +318,7 @@ export function toItemView(
   swatch: string,
   now = new Date(),
   { text, words }: ItemText = itemText(item),
+  locale: ReaderLocale = "en",
 ): ItemView {
   const date = parseDate(item.published ?? item.updated);
   return {
@@ -247,13 +331,9 @@ export function toItemView(
     swatch,
     format: feed.format,
     date,
-    time: date ? `${pad(date.getHours())}:${pad(date.getMinutes())}` : "",
-    shortDate: shortDate(date, now),
-    longDate: date
-      ? `${formatDay(date, now)}, ${pad(date.getHours())}:${
-        pad(date.getMinutes())
-      }`
-      : "",
+    time: date ? formatTime(date, locale) : "",
+    shortDate: shortDate(date, now, locale),
+    longDate: date ? formatDateTime(date, now, locale) : "",
     summary: truncate(text, 240),
     minutes: words > 1 ? Math.max(1, Math.round(words / 230)) : undefined,
   };
@@ -267,10 +347,14 @@ export function sortNewestFirst(items: ItemView[]): ItemView[] {
 }
 
 /** Groups sorted items by day for the river. */
-export function groupByDay(items: ItemView[], now = new Date()): DayGroup[] {
+export function groupByDay(
+  items: ItemView[],
+  now = new Date(),
+  locale: ReaderLocale = "en",
+): DayGroup[] {
   const groups: DayGroup[] = [];
   for (const item of items) {
-    const label = dayLabel(item.date, now);
+    const label = dayLabel(item.date, now, locale);
     const last = groups.at(-1);
     if (last?.label === label) last.items.push(item);
     else groups.push({ label, items: [item] });
@@ -301,6 +385,7 @@ export function toSourceView(
   items: ItemView[],
   state: FetchState | undefined,
   now = new Date(),
+  locale: ReaderLocale = "en",
 ): SourceView {
   const fetchedAt = parseDate(feed.fetch_timestamp);
   const sorted = sortNewestFirst(items);
@@ -311,12 +396,8 @@ export function toSourceView(
     format: feed.format,
     swatch: swatches[index % swatches.length],
     itemCount: items.length,
-    fetched: fetchedAt
-      ? `${formatDay(fetchedAt, now)}, ${pad(fetchedAt.getHours())}:${
-        pad(fetchedAt.getMinutes())
-      }`
-      : undefined,
-    fetchedAgo: fetchedAt ? timeAgo(fetchedAt, now) : undefined,
+    fetched: fetchedAt ? formatDateTime(fetchedAt, now, locale) : undefined,
+    fetchedAgo: fetchedAt ? timeAgo(fetchedAt, now, locale) : undefined,
     state: "ok",
     stateLabel: "",
     sparkline: sparkline(items, 8, now),
@@ -325,9 +406,7 @@ export function toSourceView(
   if (state?.status === "failed") {
     view.state = "failed";
     view.stateLabel = "failed";
-    view.failedAt = `${formatDay(state.at, now)}, ${pad(state.at.getHours())}:${
-      pad(state.at.getMinutes())
-    }`;
+    view.failedAt = formatDateTime(state.at, now, locale);
   } else if (state?.status === "not-modified") {
     view.state = "no-change";
     view.stateLabel = "no change";
@@ -336,7 +415,9 @@ export function toSourceView(
     view.stateLabel = "not fetched";
   } else {
     const newest = sorted[0]?.date;
-    view.stateLabel = newest ? `latest ${shortDate(newest, now)}` : "no items";
+    view.stateLabel = newest
+      ? `latest ${shortDate(newest, now, locale)}`
+      : "no items";
   }
   return view;
 }

@@ -6,6 +6,9 @@
   "import": "Import",
   "export": "Export",
   "language": "Language",
+  "from": "from",
+  "source": "source",
+  "paste_feed_url": "paste a feed url…",
   "save_language": "Save",
   "item": "item",
   "items": "items",
@@ -112,5 +115,10 @@
   "source_empty_valid": "The feed is valid but empty. New posts show up here and in Everything after the next fetch.",
   "nothing_to_read_lede": "Your sources haven't been fetched yet, or have no posts. Fetch all to fill the river.",
   "showing_newest": "Showing the newest {shown} of {total} items.",
+  "undated": "Undated",
+  "minutes_read": "{minutes} min read",
+  "nothing_open": "nothing open",
+  "pick_item_to_read": "Pick an item to read it here.",
+  "move_items": "move",
   "hide": "hide"
 }

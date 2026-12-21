@@ -48,6 +48,7 @@ Deno.test("reader renders feeds and escapes feed content", async () => {
       feed: feed.id,
       title: "<script>unsafe</script>",
       url: "https://example.com/article",
+      published: "2026-01-15T12:00:00.000Z",
       content: null,
     }];
     const itemsDirectory = join(directory, "items");
@@ -89,6 +90,33 @@ Deno.test("reader renders feeds and escapes feed content", async () => {
       response.headers.get("content-security-policy") ?? "",
       "script-src 'self'",
     );
+
+    const article = await handler.fetch(
+      new Request(
+        "http://localhost/article?item=feed-1%2Fitem-1",
+        { headers: { "accept-language": "fr" } },
+      ),
+      handlerInfo,
+    );
+    const articleHtml = await article.text();
+    assertStringIncludes(articleHtml, '<html lang="fr">');
+    assertStringIncludes(article.headers.get("vary") ?? "", "Cookie");
+    const articleDate = new Date("2026-01-15T12:00:00.000Z");
+    const dateOptions: Intl.DateTimeFormatOptions = {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    };
+    if (articleDate.getFullYear() !== new Date().getFullYear()) {
+      dateOptions.year = "numeric";
+    }
+    assertStringIncludes(
+      articleHtml,
+      new Intl.DateTimeFormat("fr", dateOptions).format(articleDate),
+    );
   } finally {
     await Deno.remove(directory, { recursive: true });
   }
@@ -120,34 +148,99 @@ Deno.test("reader localizes the redesigned interface", async () => {
     "Flödeskällor",
   );
 
+  for (
+    const [locale, expected] of [
+      ["de", "Feed-Quellen"],
+      ["fr", "Sources de flux"],
+      ["es", "Fuentes de feeds"],
+    ] as const
+  ) {
+    const localized = await handler.fetch(
+      new Request(`http://localhost/locales/${locale}.json`),
+      handlerInfo,
+    );
+    assertEquals(localized.status, 200);
+    assertEquals((await localized.json()).feed_sources, expected);
+  }
+
+  const german = await handler.fetch(
+    new Request("http://localhost/settings", {
+      headers: { "accept-language": "de-DE,de;q=0.9,en;q=0.8" },
+    }),
+    handlerInfo,
+  );
+  const germanHtml = await german.text();
+  assertStringIncludes(germanHtml, '<html lang="de"');
+  assertStringIncludes(germanHtml, "Einstellungen");
+  assertStringIncludes(germanHtml, 'value="de" selected');
+  assertStringIncludes(germanHtml, "Hinzufügen");
+  assertStringIncludes(germanHtml, 'placeholder="Feed-URL einfügen…');
+  assertStringIncludes(germanHtml, "Seitenleiste ausblenden");
+
+  const germanFirstRun = await handler.fetch(
+    new Request("http://localhost/", {
+      headers: { "accept-language": "de" },
+    }),
+    handlerInfo,
+  );
+  assertStringIncludes(await germanFirstRun.text(), "Abonnieren");
+
+  const germanSources = await handler.fetch(
+    new Request("http://localhost/sources", {
+      headers: { "accept-language": "de" },
+    }),
+    handlerInfo,
+  );
+  assertStringIncludes(await germanSources.text(), "0 Feeds · 0 Einträge");
+
+  const germanPane = await handler.fetch(
+    new Request("http://localhost/pane", {
+      headers: { "accept-language": "de" },
+    }),
+    handlerInfo,
+  );
+  const germanPaneHtml = await germanPane.text();
+  assertStringIncludes(germanPaneHtml, "Nichts geöffnet");
+  assertStringIncludes(
+    germanPaneHtml,
+    "Wähle einen Eintrag aus, um ihn hier zu lesen.",
+  );
+  assertStringIncludes(germanPaneHtml, "Lesebereich ausblenden");
+  assertStringIncludes(germanPaneHtml, "Seitenleiste ausblenden");
+  assertStringIncludes(germanPaneHtml, "navigieren");
+
   const selectLocale = await handler.fetch(
     new Request("https://localhost/locale", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: "locale=sv",
+      body: "locale=fr",
     }),
     handlerInfo,
   );
   assertEquals(selectLocale.status, 303);
   assertEquals(selectLocale.headers.get("location"), "/");
+  assertStringIncludes(
+    selectLocale.headers.get("set-cookie") ?? "",
+    "feeds-locale=fr",
+  );
   assertStringIncludes(selectLocale.headers.get("set-cookie") ?? "", "Secure");
 
   const persisted = await handler.fetch(
     new Request("http://localhost/", {
       headers: {
-        cookie: "feeds-locale=sv",
+        cookie: "feeds-locale=fr",
         "accept-language": "en",
       },
     }),
     handlerInfo,
   );
-  assertStringIncludes(await persisted.text(), '<html lang="sv"');
+  assertStringIncludes(await persisted.text(), '<html lang="fr"');
 
   const unsupported = await handler.fetch(
     new Request("http://localhost/locale", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: "locale=fr",
+      body: "locale=it",
     }),
     handlerInfo,
   );

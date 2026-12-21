@@ -52,6 +52,47 @@ Deno.test("day labels and short dates read naturally", () => {
   assertEquals(timeAgo(new Date(now.getTime() - 4 * 60_000), now), "4 min ago");
 });
 
+Deno.test("date and relative-time labels use the selected reader locale", () => {
+  const date = new Date(2026, 11, 15, 20, 41);
+  const germanDay = new Intl.DateTimeFormat("de", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(date);
+  const germanToday = new Intl.RelativeTimeFormat("de", { numeric: "auto" })
+    .format(0, "day");
+  assertEquals(dayLabel(date, now, "de"), `${germanToday} · ${germanDay}`);
+  assertEquals(dayLabel(undefined, now, "de"), "Ohne Datum");
+  assertEquals(
+    timeAgo(new Date(now.getTime() - 4 * 60_000), now, "fr"),
+    new Intl.RelativeTimeFormat("fr", { numeric: "auto" }).format(
+      -4,
+      "minute",
+    ),
+  );
+
+  const view = toItemView(item(), feed, "yellow", now, undefined, "de");
+  assertEquals(
+    view.time,
+    new Intl.DateTimeFormat("de", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(date),
+  );
+  assertEquals(
+    view.longDate,
+    new Intl.DateTimeFormat("de", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(date),
+  );
+});
+
 Deno.test("toItemView builds titles, summaries and reading time", () => {
   const view = toItemView(item(), feed, "yellow", now);
   assertEquals(view.key, "feed-1/item-1");

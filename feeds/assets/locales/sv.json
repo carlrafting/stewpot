@@ -6,6 +6,9 @@
   "import": "Importera",
   "export": "Exportera",
   "language": "Språk",
+  "from": "från",
+  "source": "källa",
+  "paste_feed_url": "klistra in en flödesadress…",
   "save_language": "Spara",
   "item": "inlägg",
   "items": "inlägg",
@@ -112,5 +115,10 @@
   "source_empty_valid": "Flödet är giltigt men tomt. Nya inlägg visas här och i Allt efter nästa hämtning.",
   "nothing_to_read_lede": "Dina källor har inte hämtats ännu, eller så innehåller de inga inlägg. Hämta alla för att fylla floden.",
   "showing_newest": "Visar de nyaste {shown} av {total} inläggen.",
+  "undated": "Odaterat",
+  "minutes_read": "{minutes} min läsning",
+  "nothing_open": "inget öppet",
+  "pick_item_to_read": "Välj ett inlägg att läsa här.",
+  "move_items": "flytta",
   "hide": "dölj"
 }
