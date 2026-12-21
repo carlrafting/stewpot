@@ -151,6 +151,13 @@ export async function app(
     de: await fetchFile("../assets/locales/de.json"),
     fr: await fetchFile("../assets/locales/fr.json"),
     es: await fetchFile("../assets/locales/es.json"),
+    zh: await fetchFile("../assets/locales/zh.json"),
+    ru: await fetchFile("../assets/locales/ru.json"),
+    fi: await fetchFile("../assets/locales/fi.json"),
+    ja: await fetchFile("../assets/locales/ja.json"),
+    ar: await fetchFile("../assets/locales/ar.json"),
+    fa: await fetchFile("../assets/locales/fa.json"),
+    hi: await fetchFile("../assets/locales/hi.json"),
   };
   const templates = vento({
     includes: new UrlLoader(new URL("../templates/", import.meta.url)),
@@ -725,9 +732,11 @@ export async function app(
       }
 
       if (url.pathname === "/sources" && isRead) {
-        const data = await snapshot();
+        const locale = resolveReaderLocale(request);
+        const now = new Date();
+        const data = await snapshot(now, undefined, locale);
         return await page("sources.html.vto", {
-          ...common(data),
+          ...common(data, now, locale),
           page: "sources",
           failing: data.sources.filter((source) => source.state === "failed")
             .length,
@@ -735,8 +744,10 @@ export async function app(
       }
 
       if (url.pathname === "/settings" && isRead) {
+        const locale = resolveReaderLocale(request);
+        const now = new Date();
         return await page("settings.html.vto", {
-          ...common(await snapshot()),
+          ...common(await snapshot(now, undefined, locale), now, locale),
           page: "settings",
           upgrade: upgrader?.status(),
         }, request);

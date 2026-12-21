@@ -3,8 +3,27 @@ import sv from "../assets/locales/sv.json" with { type: "json" };
 import de from "../assets/locales/de.json" with { type: "json" };
 import fr from "../assets/locales/fr.json" with { type: "json" };
 import es from "../assets/locales/es.json" with { type: "json" };
+import zh from "../assets/locales/zh.json" with { type: "json" };
+import ru from "../assets/locales/ru.json" with { type: "json" };
+import fi from "../assets/locales/fi.json" with { type: "json" };
+import ja from "../assets/locales/ja.json" with { type: "json" };
+import ar from "../assets/locales/ar.json" with { type: "json" };
+import fa from "../assets/locales/fa.json" with { type: "json" };
+import hi from "../assets/locales/hi.json" with { type: "json" };
 
-export type ReaderLocale = "en" | "sv" | "de" | "fr" | "es";
+export type ReaderLocale =
+  | "en"
+  | "sv"
+  | "de"
+  | "fr"
+  | "es"
+  | "zh"
+  | "ru"
+  | "fi"
+  | "ja"
+  | "ar"
+  | "fa"
+  | "hi";
 
 export type ReaderTranslations = {
   feed_sources: string;
@@ -137,11 +156,17 @@ const translations: Record<ReaderLocale, ReaderTranslations> = {
   de,
   fr,
   es,
+  zh,
+  ru,
+  fi,
+  ja,
+  ar,
+  fa,
+  hi,
 };
 
 export function isReaderLocale(locale: unknown): locale is ReaderLocale {
-  return locale === "en" || locale === "sv" || locale === "de" ||
-    locale === "fr" || locale === "es";
+  return typeof locale === "string" && Object.hasOwn(translations, locale);
 }
 
 export function getTranslations(locale: ReaderLocale): ReaderTranslations {

@@ -93,6 +93,19 @@ Deno.test("date and relative-time labels use the selected reader locale", () => 
   );
 });
 
+Deno.test("Persian dates include the year across the Persian new year", () => {
+  const now = new Date(2026, 3, 10, 12);
+  const previousYear = new Date(2026, 2, 1, 12);
+  assertEquals(
+    shortDate(previousYear, now, "fa"),
+    new Intl.DateTimeFormat("fa", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }).format(previousYear),
+  );
+});
+
 Deno.test("toItemView builds titles, summaries and reading time", () => {
   const view = toItemView(item(), feed, "yellow", now);
   assertEquals(view.key, "feed-1/item-1");

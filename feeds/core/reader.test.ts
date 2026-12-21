@@ -99,7 +99,7 @@ Deno.test("reader renders feeds and escapes feed content", async () => {
       handlerInfo,
     );
     const articleHtml = await article.text();
-    assertStringIncludes(articleHtml, '<html lang="fr">');
+    assertStringIncludes(articleHtml, '<html lang="fr" dir="ltr">');
     assertStringIncludes(article.headers.get("vary") ?? "", "Cookie");
     const articleDate = new Date("2026-01-15T12:00:00.000Z");
     const dateOptions: Intl.DateTimeFormatOptions = {
@@ -153,6 +153,13 @@ Deno.test("reader localizes the redesigned interface", async () => {
       ["de", "Feed-Quellen"],
       ["fr", "Sources de flux"],
       ["es", "Fuentes de feeds"],
+      ["zh", "订阅源"],
+      ["ru", "Источники лент"],
+      ["fi", "Syötteiden lähteet"],
+      ["ja", "フィードのソース"],
+      ["ar", "مصادر الخلاصات"],
+      ["fa", "منابع خوراک"],
+      ["hi", "फ़ीड स्रोत"],
     ] as const
   ) {
     const localized = await handler.fetch(
@@ -208,6 +215,36 @@ Deno.test("reader localizes the redesigned interface", async () => {
   assertStringIncludes(germanPaneHtml, "Lesebereich ausblenden");
   assertStringIncludes(germanPaneHtml, "Seitenleiste ausblenden");
   assertStringIncludes(germanPaneHtml, "navigieren");
+
+  for (const locale of ["zh", "ru", "fi", "ja", "ar", "fa", "hi"]) {
+    const selection = await handler.fetch(
+      new Request("https://localhost/locale", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: `locale=${locale}`,
+      }),
+      handlerInfo,
+    );
+    assertEquals(selection.status, 303);
+    assertStringIncludes(
+      selection.headers.get("set-cookie") ?? "",
+      `feeds-locale=${locale}`,
+    );
+    const settings = await handler.fetch(
+      new Request("http://localhost/settings", {
+        headers: { cookie: `feeds-locale=${locale}` },
+      }),
+      handlerInfo,
+    );
+    const settingsHtml = await settings.text();
+    assertStringIncludes(settingsHtml, `value="${locale}" selected`);
+    const direction = locale === "ar" || locale === "fa" ? "rtl" : "ltr";
+    const language = locale === "zh" ? "zh-Hans" : locale;
+    assertStringIncludes(
+      settingsHtml,
+      `<html lang="${language}" dir="${direction}"`,
+    );
+  }
 
   const selectLocale = await handler.fetch(
     new Request("https://localhost/locale", {
@@ -790,7 +827,7 @@ Deno.test("reader opens an item in a sandboxed reading pane", async () => {
       "/article?item=feed-1%2Fitem-1",
     );
     assertEquals(article.response.status, 200);
-    assertEquals(article.html.includes("<h1>"), true);
+    assertStringIncludes(article.html, '<h1 dir="auto">');
     assertStringIncludes(article.html, "<script>alert(1)</script>");
     assertStringIncludes(article.html, 'onerror="alert(2)"');
     assertStringIncludes(
@@ -856,7 +893,7 @@ Deno.test("reader escapes article metadata and rejects unsafe base URLs", async 
     assertEquals(article.response.status, 200);
     assertStringIncludes(
       article.html,
-      "<h1>&lt;script&gt;unsafe&lt;/script&gt;</h1>",
+      '<h1 dir="auto">&lt;script&gt;unsafe&lt;/script&gt;</h1>',
     );
     assertStringIncludes(article.html, '<base target="_blank">');
     assertStringIncludes(article.html, "<p>Article body</p>");

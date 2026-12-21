@@ -9,7 +9,7 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const errorMessage = (error) =>
   error instanceof Error ? error.message : String(error);
 
-const locale = document.documentElement.lang;
+const locale = document.documentElement.lang.split("-")[0];
 const messagesResponse = await fetch(`/locales/${locale}.json`);
 if (!messagesResponse.ok) {
   throw new Error(`Unable to load ${locale} translations`);
@@ -437,7 +437,10 @@ if (grip) {
     grip.setPointerCapture(event.pointerId);
     grip.classList.add("on");
     html.classList.add("resizing");
-    const move = (moveEvent) => setWidth(innerWidth - moveEvent.clientX);
+    const move = (moveEvent) =>
+      setWidth(
+        html.dir === "rtl" ? moveEvent.clientX : innerWidth - moveEvent.clientX,
+      );
     // A drag can also end by being cancelled (touch, a system gesture) or by
     // losing the pointer capture; any of these ends the resize.
     const end = () => {
@@ -455,8 +458,9 @@ if (grip) {
   });
   grip.addEventListener("keydown", (event) => {
     const current = paneElement.getBoundingClientRect().width;
-    if (event.key === "ArrowLeft") setWidth(current + 40);
-    else if (event.key === "ArrowRight") setWidth(current - 40);
+    const direction = html.dir === "rtl" ? -1 : 1;
+    if (event.key === "ArrowLeft") setWidth(current + 40 * direction);
+    else if (event.key === "ArrowRight") setWidth(current - 40 * direction);
     else return;
     event.preventDefault();
   });
