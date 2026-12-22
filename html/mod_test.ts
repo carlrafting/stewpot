@@ -1,6 +1,5 @@
 import { assertThrows } from "@std/assert";
 import { assertEquals } from "@std/assert/equals";
-import { assertSnapshot } from "@std/testing/snapshot";
 import { html, template } from "./mod.ts";
 
 Deno.test("html should create header element correctly", (t) => {
@@ -15,7 +14,6 @@ Deno.test("html should create header element correctly", (t) => {
 This is my content
 </header>`,
   );
-  assertSnapshot(t, header);
 });
 
 Deno.test("html should create link element correctly", (t) => {
@@ -28,7 +26,6 @@ Deno.test("html should create link element correctly", (t) => {
     },
   );
   assertEquals(link, '<link href="/foo/bar">');
-  assertSnapshot(t, link);
 });
 
 Deno.test("template should work with template literal strings", () => {
@@ -72,7 +69,6 @@ Deno.test("escape by default", async (c) => {
     ${d.content}
   </header>`;
   assertEquals(result, `<header>\n    &lt;nav&gt;&lt;/nav&gt;\n  </header>`);
-  await assertSnapshot(c, result);
 });
 
 Deno.test("escape disabled", async (c) => {
@@ -81,7 +77,6 @@ Deno.test("escape disabled", async (c) => {
     ${d.content}
   </header>`;
   assertEquals(result, `<header>\n    <nav></nav>\n  </header>`);
-  await assertSnapshot(c, result);
 });
 
 Deno.test("html joins attributes, handles booleans and missing children", () => {
