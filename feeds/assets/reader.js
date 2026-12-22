@@ -3,8 +3,21 @@
 // without this file; it makes those quicker. Actions that change data
 // (subscribe, fetch, import) and the theme, pane and copy controls need it.
 
-const $ = (selector, root = document) => root.querySelector(selector);
-const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+function querySelectorAll(selector, root = document) {
+  const elements = [...root.querySelectorAll(selector)];
+  return Object.assign(elements, {
+    first() {
+      return elements.at(0);
+    },
+    last() {
+      return elements.at(-1);
+    },
+  });
+}
+
+const $ = (selector, root = document) =>
+  querySelectorAll(selector, root).first();
+const $$ = (selector, root = document) => querySelectorAll(selector, root);
 
 const errorMessage = (error) =>
   error instanceof Error ? error.message : String(error);
