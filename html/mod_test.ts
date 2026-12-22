@@ -2,7 +2,7 @@ import { assertThrows } from "@std/assert";
 import { assertEquals } from "@std/assert/equals";
 import { html, template } from "./mod.ts";
 
-Deno.test("html should create header element correctly", (t) => {
+Deno.test("html should create header element correctly", () => {
   const header = html(
     "header",
     { "class": "foo" },
@@ -16,7 +16,7 @@ This is my content
   );
 });
 
-Deno.test("html should create link element correctly", (t) => {
+Deno.test("html should create link element correctly", () => {
   const link = html(
     "link",
     { "href": "/foo/bar" },
@@ -63,7 +63,7 @@ Deno.test("unknown symbol throws", () => {
   );
 });
 
-Deno.test("escape by default", async (c) => {
+Deno.test("escape by default", () => {
   const [d, t] = template({ content: `<nav></nav>` });
   const result = t`<header>
     ${d.content}
@@ -71,7 +71,7 @@ Deno.test("escape by default", async (c) => {
   assertEquals(result, `<header>\n    &lt;nav&gt;&lt;/nav&gt;\n  </header>`);
 });
 
-Deno.test("escape disabled", async (c) => {
+Deno.test("escape disabled", () => {
   const [d, t] = template({ content: `<nav></nav>` }, { escape: false });
   const result = t`<header>
     ${d.content}
