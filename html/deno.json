@@ -13,6 +13,6 @@
     "@std/testing": "jsr:@std/testing@^1.0.21"
   },
   "publish": {
-    "exclude": ["__snapshots__", "*_test.ts"]
+    "exclude": ["__snapshots__", "*.test.ts"]
   }
 }
