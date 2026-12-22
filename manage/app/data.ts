@@ -1,4 +1,5 @@
 import type { Session } from "../session/kv.ts";
+import { isHttpUrl } from "./urls.ts";
 
 export interface Nav {
   text: string;
@@ -64,16 +65,6 @@ function formString(formData: FormData, key: string): string | null {
   return typeof value === "string" ? value : null;
 }
 
-function validUrl(value: string): boolean {
-  if (!value) return true;
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
 export function parseBlockContent(
   type: BlockType,
   formData: FormData,
@@ -95,9 +86,9 @@ export function parseBlockContent(
       const url = formString(formData, "url");
       const alt = formString(formData, "alt");
       const caption = formString(formData, "caption");
-      if (
-        url === null || alt === null || caption === null || !validUrl(url)
-      ) return null;
+      if (url === null || alt === null || caption === null || !isHttpUrl(url)) {
+        return null;
+      }
       return { type, url, alt, caption };
     }
     case "file": {
@@ -105,7 +96,8 @@ export function parseBlockContent(
       const filename = formString(formData, "filename");
       const size = formString(formData, "size");
       if (
-        url === null || filename === null || size === null || !validUrl(url) ||
+        url === null || filename === null || size === null ||
+        !isHttpUrl(url) ||
         !/^\d+$/.test(size)
       ) return null;
       const sizeInBytes = Number(size);

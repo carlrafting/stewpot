@@ -281,6 +281,7 @@ Deno.test("document creation saves data and redirects to the edit screen", async
     assertEquals(documents.length, 1);
 
     const document = documents[0] as {
+      id: string;
       title: string;
       path: string;
       content: string;
@@ -288,6 +289,9 @@ Deno.test("document creation saves data and redirects to the edit screen", async
     };
     assertEquals(document.title, "Welcome post");
     assertEquals(document.path, "/welcome/");
+    const pathEntry = await kv.get<string>(["documentPaths", "/welcome/"]);
+    assertEquals(pathEntry.value, document.id);
+    await kv.close();
     assertEquals(document.content, "This is the body of the document.");
     assertEquals(document.draft, true);
     await kv.close();
@@ -532,7 +536,11 @@ Deno.test("document updates save title and draft state without losing content", 
           cookie: `session=${sessionId}`,
           "content-type": "application/x-www-form-urlencoded",
         },
-        body: new URLSearchParams({ title: "Updated title", draft: "on" }),
+        body: new URLSearchParams({
+          title: "Updated title",
+          path: "/updated/",
+          draft: "on",
+        }),
       }),
       createInfo(),
     );
@@ -552,10 +560,20 @@ Deno.test("document updates save title and draft state without losing content", 
       updated: string;
     }>(["documents", "doc-update"]);
     assertEquals(document.value?.title, "Updated title");
-    assertEquals(document.value?.path, "/before/");
+    assertEquals(document.value?.path, "/updated/");
     assertEquals(document.value?.content, "Keep this content");
     assertEquals(document.value?.draft, true);
     assert(document.value?.updated !== "2026-01-01T00:00:00");
+    const newPath = await persisted.get<string>([
+      "documentPaths",
+      "/updated/",
+    ]);
+    assertEquals(newPath.value, "doc-update");
+    const oldPath = await persisted.get<string>([
+      "documentPaths",
+      "/before/",
+    ]);
+    assertEquals(oldPath.value, null);
     await persisted.close();
   } finally {
     await closeTestHandler(root);

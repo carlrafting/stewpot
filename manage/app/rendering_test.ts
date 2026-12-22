@@ -1,5 +1,9 @@
-import { assertNotMatch, assertStringIncludes } from "@std/assert";
-import { renderDocumentPage } from "./rendering.ts";
+import {
+  assertNotMatch,
+  assertStringIncludes,
+  assertThrows,
+} from "@std/assert";
+import { DocumentRenderError, renderDocumentPage } from "./rendering.ts";
 
 Deno.test("static document rendering escapes text and disables raw Markdown HTML", () => {
   const html = renderDocumentPage({
@@ -37,4 +41,38 @@ Deno.test("legacy document content renders when there are no block records", () 
   }, []);
 
   assertStringIncludes(html, "<strong>Existing content</strong>");
+});
+
+Deno.test("media and file blocks reject unsafe URLs when rendered", () => {
+  for (const type of ["media", "file"] as const) {
+    assertThrows(
+      () =>
+        renderDocumentPage({
+          id: "doc-1",
+          title: "Unsafe URL",
+          content: "",
+          created: "2026-01-01",
+          updated: "2026-01-01",
+          draft: false,
+        }, [{
+          id: "block-1",
+          type,
+          order: 0,
+          content: type === "media"
+            ? {
+              type,
+              url: "javascript:alert(1)",
+              alt: "",
+              caption: "",
+            }
+            : {
+              type,
+              url: "javascript:alert(1)",
+              filename: "file",
+              size: 0,
+            },
+        }]),
+      DocumentRenderError,
+    );
+  }
 });
