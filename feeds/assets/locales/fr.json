@@ -2,6 +2,7 @@
   "feed_sources": "Sources de flux",
   "feed_items": "Articles des flux",
   "subscribe": "S’abonner",
+  "cancel": "Annuler",
   "fetch_all": "Tout récupérer",
   "import": "Importer",
   "export": "Exporter",

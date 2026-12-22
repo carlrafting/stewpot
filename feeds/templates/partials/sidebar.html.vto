@@ -1,6 +1,11 @@
 <aside class="sidebar">
   <a class="brand" href="/" aria-label="stewpot feeds, {{ translations.everything }}">{{ include "partials/logo.html.vto" }}<span>feeds</span></a>
-  {{ include "partials/add-form.html.vto" }}
+  <button type="button" class="sidebar-add" data-action="subscribe">{{ translations.subscribe }}</button>
+  <dialog id="subscribe-dialog" class="subscribe-dialog" aria-labelledby="subscribe-dialog-title">
+    <h2 id="subscribe-dialog-title">{{ translations.subscribe }}</h2>
+    {{ include "partials/add-form.html.vto" { id: "-dialog", label: translations.subscribe } }}
+    <p class="subscribe-status" role="status" aria-live="polite"></p>
+  </dialog>
   <nav class="nav" aria-labelledby="nav-read">
     <h2 id="nav-read">{{ translations.read }}</h2>
     <a href="/"{{ if page === "river" && !current }} aria-current="page"{{ /if }}>{{ translations.everything }}<span class="c">{{ String(itemTotal) }}</span></a>

@@ -2,6 +2,7 @@
   "feed_sources": "منابع خوراک",
   "feed_items": "نوشته‌های خوراک",
   "subscribe": "اشتراک",
+  "cancel": "لغو",
   "fetch_all": "دریافت همه",
   "import": "درون‌ریزی",
   "export": "برون‌بری",

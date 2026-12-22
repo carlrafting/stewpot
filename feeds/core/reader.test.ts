@@ -147,6 +147,10 @@ Deno.test("reader localizes the redesigned interface", async () => {
   assertStringIncludes(html, "Allt");
   assertStringIncludes(html, "Källor");
   assertStringIncludes(html, "Inställningar");
+  assertStringIncludes(
+    html,
+    '<h2 id="subscribe-dialog-title">Prenumerera</h2>',
+  );
   assertStringIncludes(swedish.headers.get("vary") ?? "", "Cookie");
 
   const messages = await handler.fetch(
@@ -637,6 +641,54 @@ Deno.test("reader subscribe route saves a new feed and returns 201", async () =>
   }
 });
 
+Deno.test("reader requires confirmation before subscribing to a discovered feed", async () => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const store = new FsStorage(join(directory, "feeds.json"));
+    const feeds: FeedData[] = [];
+    const handler = await app(feeds, store);
+    using _ = stubFeedFetch(() =>
+      new Response(rssFixture, {
+        headers: { "content-type": "application/rss+xml" },
+      })
+    );
+    const post = (body: unknown) =>
+      handler.fetch(
+        new Request("http://localhost/subscribe", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+        handlerInfo,
+      );
+
+    const discovery = await post({ url: "example.com" });
+    assertEquals(await discovery.json(), {
+      confirmationRequired: true,
+      url: "https://example.com/feed",
+    });
+    assertEquals(feeds.length, 0);
+
+    const unconfirmed = await post({
+      url: "example.com",
+      confirmedUrl: "https://example.com/other",
+    });
+    assertEquals((await unconfirmed.json()).confirmationRequired, true);
+    assertEquals(feeds.length, 0);
+
+    const confirmed = await post({
+      url: "example.com",
+      confirmedUrl: "https://example.com/feed",
+    });
+    assertEquals(confirmed.status, 201);
+    await confirmed.body?.cancel();
+    assertEquals(feeds.length, 1);
+    assertEquals((await store.loadFeeds()).length, 1);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});
+
 Deno.test("reader unsubscribe route removes a feed and its saved items", async () => {
   const feed: FeedData = {
     id: "feed-to-remove",
@@ -1106,6 +1158,10 @@ Deno.test("reader filters the river by source", async () => {
     const { response, html } = await get(handler, "/?source=feed-1");
     assertEquals(response.status, 200);
     assertStringIncludes(html, "<h1>example.com</h1>");
+    assertStringIncludes(
+      html,
+      '<h2 id="subscribe-dialog-title">Subscribe</h2>',
+    );
     assertStringIncludes(html, 'data-fetch="feed-1"');
     assertStringIncludes(html, "/?source=feed-1&amp;item=feed-1%2Fitem-1");
 
@@ -1127,6 +1183,13 @@ Deno.test("reader shows first-run help without subscriptions", async () => {
   assertEquals(response.status, 200);
   assertStringIncludes(html, "Add your first feed");
   assertStringIncludes(html, "nothing simmering yet");
+  assertStringIncludes(html, 'id="subscribe-dialog"');
+  assertStringIncludes(html, 'data-action="subscribe"');
+  assertStringIncludes(html, '<h2 id="subscribe-dialog-title">Subscribe</h2>');
+  assertStringIncludes(
+    html,
+    '<p class="subscribe-status" role="status" aria-live="polite"></p>',
+  );
   assertEquals(html.includes('id="pane"'), false);
 });
 

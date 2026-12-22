@@ -2,6 +2,7 @@
   "feed_sources": "Flödeskällor",
   "feed_items": "Flödesinlägg",
   "subscribe": "Prenumerera",
+  "cancel": "Avbryt",
   "fetch_all": "Hämta alla",
   "import": "Importera",
   "export": "Exportera",

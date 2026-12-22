@@ -11,6 +11,14 @@
   <a class="skip" href="#main">{{ translations.skip_to_content }}</a>
   {{ include "partials/sidebar.html.vto" }}
   {{ content }}
+  <dialog id="confirm-feed" class="confirm-dialog" aria-labelledby="confirm-feed-title" aria-describedby="confirm-feed-message">
+    <h2 id="confirm-feed-title">{{ translations.subscribe }}</h2>
+    <p id="confirm-feed-message"></p>
+    <form method="dialog" class="confirm-actions">
+      <button class="btn" type="submit" value="cancel" autofocus>{{ translations.cancel }}</button>
+      <button class="btn primary" type="submit" value="confirm">{{ translations.subscribe }}</button>
+    </form>
+  </dialog>
   <button type="button" class="peek peek-side" data-toggle="side" title="{{ translations.show_sidebar }} ([)">☰ <kbd>[</kbd></button>
   {{ include "partials/tabbar.html.vto" }}
   <p id="toast" class="toast" role="status" aria-live="polite"></p>

@@ -33,6 +33,7 @@ export type ReaderTranslations = {
   feed_sources: string;
   feed_items: string;
   subscribe: string;
+  cancel: string;
   fetch_all: string;
   import: string;
   export: string;
