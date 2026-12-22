@@ -12,7 +12,9 @@ import type { FeedData, FeedItem, ParsedFeed } from "./types.ts";
 
 /** A subscription input that was rejected. */
 export class SubscriptionError extends Error {
+  /** HTTP status associated with the rejected input. */
   status: number;
+  /** Creates an error with a message and HTTP status. */
   constructor(message: string, status: number) {
     super(message);
     this.name = "SubscriptionError";
@@ -22,7 +24,9 @@ export class SubscriptionError extends Error {
 
 /** Thrown when a discovered feed URL must be confirmed. */
 export class ConfirmationRequiredError extends Error {
+  /** Discovered feed URL awaiting confirmation. */
   url: string;
+  /** Creates an error for the discovered URL. */
   constructor(url: string) {
     super("confirmation required");
     this.name = "ConfirmationRequiredError";

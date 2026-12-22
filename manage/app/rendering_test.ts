@@ -54,24 +54,31 @@ Deno.test("media and file blocks reject unsafe URLs when rendered", () => {
           created: "2026-01-01",
           updated: "2026-01-01",
           draft: false,
-        }, [{
-          id: "block-1",
-          type,
-          order: 0,
-          content: type === "media"
+        }, [
+          type === "media"
             ? {
+              id: "block-1",
               type,
-              url: "javascript:alert(1)",
-              alt: "",
-              caption: "",
+              order: 0,
+              content: {
+                type: "media",
+                url: "javascript:alert(1)",
+                alt: "",
+                caption: "",
+              },
             }
             : {
+              id: "block-1",
               type,
-              url: "javascript:alert(1)",
-              filename: "file",
-              size: 0,
+              order: 0,
+              content: {
+                type: "file",
+                url: "javascript:alert(1)",
+                filename: "file",
+                size: 0,
+              },
             },
-        }]),
+        ]),
       DocumentRenderError,
     );
   }

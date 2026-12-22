@@ -35,12 +35,29 @@ export async function addBlock(
     (maximum, block) => Math.max(maximum, block.order),
     -1,
   ) + 1;
-  const block: Block = {
-    id: crypto.randomUUID(),
-    type,
-    order,
-    content: defaultContent(type),
-  };
+  const content = defaultContent(type);
+  const base = { id: crypto.randomUUID(), order };
+  let block: Block;
+  switch (content.type) {
+    case "heading":
+      block = { ...base, type: content.type, content };
+      break;
+    case "markdown":
+      block = { ...base, type: content.type, content };
+      break;
+    case "text":
+      block = { ...base, type: content.type, content };
+      break;
+    case "media":
+      block = { ...base, type: content.type, content };
+      break;
+    case "file":
+      block = { ...base, type: content.type, content };
+      break;
+    case "code":
+      block = { ...base, type: content.type, content };
+      break;
+  }
   const result = await kv.set(["blocks", documentId, block.id], block);
   return result.ok;
 }
