@@ -2,7 +2,7 @@ import * as colors from "@std/fmt/colors";
 import { ulid } from "@std/ulid";
 import { parseFeed } from "feedsmith";
 import type { Storage } from "./storage.ts";
-import { detectFeedFormat, mapToFeedItems } from "./itemmapping.ts";
+import { detectFeedFormat, mapToFeedItems } from "./items.ts";
 import type {
   FeedData,
   FeedFormat,

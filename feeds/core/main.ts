@@ -31,9 +31,9 @@ export {
   parseInputToURL,
   persistFeedSubscription,
   resolveFeedInput,
-} from "./feedinput.ts";
+} from "./input.ts";
 
-export { mapToFeedItems } from "./itemmapping.ts";
+export { mapToFeedItems } from "./items.ts";
 
 export {
   ConfirmationRequiredError,

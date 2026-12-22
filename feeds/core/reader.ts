@@ -28,7 +28,7 @@ import {
   toSourceView,
 } from "./view.ts";
 import { TextCache } from "./text-cache.ts";
-import { handleFeedAction } from "./reader/feedactions.ts";
+import { handleFeedAction } from "./reader/actions.ts";
 
 export interface ReaderAuth {
   username: string;

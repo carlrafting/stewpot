@@ -2,12 +2,8 @@ import { parseFeed } from "feedsmith";
 import type { Storage } from "./storage.ts";
 import { fetchFeedItemsFromURL, fetchFeedMetadata } from "./fetch.ts";
 import { discoverFeed } from "./discovery.ts";
-import {
-  findFeedByUrl,
-  persistFeedSubscription,
-  toFeedURL,
-} from "./feedinput.ts";
-import { mapToFeedItems } from "./itemmapping.ts";
+import { findFeedByUrl, persistFeedSubscription, toFeedURL } from "./input.ts";
+import { mapToFeedItems } from "./items.ts";
 import type { FeedData, FeedItem, ParsedFeed } from "./types.ts";
 
 /** A subscription input that was rejected. */

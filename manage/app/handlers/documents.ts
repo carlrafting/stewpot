@@ -19,8 +19,8 @@ import {
   saveBlockOrder,
   sortBlocks,
   updateBlock,
-} from "../blockstore.ts";
-import { createDocument, updateDocument } from "../documentstore.ts";
+} from "../blocks.ts";
+import { createDocument, updateDocument } from "../documents.ts";
 import { renderMarkdown } from "../rendering.ts";
 import nav from "../nav.ts";
 
