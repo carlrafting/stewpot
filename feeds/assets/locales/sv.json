@@ -49,7 +49,7 @@
   "no_feeds_yet": "inga flöden ännu",
   "not_fetched_yet": "ännu inte hämtat",
   "fetched": "hämtat",
-  "hide_sidebar": "dölj sidofält",
+  "hide_sidebar": "Dölj sidofält",
   "show_sidebar": "Visa sidofält",
   "show_reader": "Visa läspanel",
   "skip_to_content": "Hoppa till innehåll",
@@ -108,9 +108,9 @@
   "hide_reader": "Dölj läspanel",
   "open_original": "Öppna originalet",
   "previous_item": "Föregående inlägg",
-  "previous": "föregående",
+  "previous": "Föregående",
   "next_item": "Nästa inlägg",
-  "next": "nästa",
+  "next": "Nästa",
   "your_sources": "Dina källor",
   "feed_link": "flöde",
   "fetch_failed_title": "Det gick inte att hämta detta flöde",
@@ -123,8 +123,8 @@
   "showing_newest": "Visar de nyaste {shown} av {total} inläggen.",
   "undated": "Odaterat",
   "minutes_read": "{minutes} min läsning",
-  "nothing_open": "inget öppet",
+  "nothing_open": "Inget öppet",
   "pick_item_to_read": "Välj ett inlägg att läsa här.",
-  "move_items": "flytta",
-  "hide": "dölj"
+  "move_items": "Flytta",
+  "hide": "Dölj"
 }

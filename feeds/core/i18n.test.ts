@@ -71,6 +71,12 @@ Deno.test("reader locale cookie overrides the browser language", () => {
 
 Deno.test("reader locale provides translated labels and a secure preference cookie", () => {
   assertEquals(getTranslations("sv").feed_sources, "Flödeskällor");
+  assertEquals(getTranslations("sv").nothing_open, "Inget öppet");
+  assertEquals(getTranslations("sv").move_items, "Flytta");
+  assertEquals(getTranslations("sv").hide, "Dölj");
+  assertEquals(getTranslations("sv").hide_sidebar, "Dölj sidofält");
+  assertEquals(getTranslations("sv").previous, "Föregående");
+  assertEquals(getTranslations("sv").next, "Nästa");
   assertEquals(getTranslations("de").feed_sources, "Feed-Quellen");
   assertEquals(getTranslations("fr").feed_sources, "Sources de flux");
   assertEquals(getTranslations("es").feed_sources, "Fuentes de feeds");
