@@ -1,7 +1,6 @@
 import { assertEquals, assertExists, assertGreater } from "@std/assert";
 import { fromFileUrl } from "@std/path/from-file-url";
 import { join } from "@std/path/join";
-import { assertSnapshot } from "@std/testing/snapshot";
 import {
   CONFIG_FILENAME,
   findFeedByUrl,
@@ -138,7 +137,7 @@ Deno.test("should load config file it exists", async (t) => {
     const path = join(tempDir, CONFIG_FILENAME);
     await Deno.writeTextFile(path, "");
     const results = await loadConfig(path);
-    await assertSnapshot(t, results);
+    assertEquals(results, undefined);
   });
 
   await t.step("notexists", async () => {
