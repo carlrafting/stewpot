@@ -291,7 +291,6 @@ Deno.test("document creation saves data and redirects to the edit screen", async
     assertEquals(document.path, "/welcome/");
     const pathEntry = await kv.get<string>(["documentPaths", "/welcome/"]);
     assertEquals(pathEntry.value, document.id);
-    await kv.close();
     assertEquals(document.content, "This is the body of the document.");
     assertEquals(document.draft, true);
     await kv.close();
