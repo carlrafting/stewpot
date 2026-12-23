@@ -26,7 +26,7 @@
   </nav>
   <div class="foot">
     {{ if lastFetchedAgo }}<span>{{ translations.fetched }} {{ lastFetchedAgo }}</span>{{ else if sources.length }}<span>{{ translations.not_fetched_yet }}</span>{{ else }}<span>{{ translations.no_feeds_yet }}</span>{{ /if }}
-    {{ if sources.length }}<span>{{ String(sources.length) }} {{ sources.length === 1 ? translations.feed : translations.feeds }} · opml <a href="/export.opml" download="subscriptions.opml" title="{{ translations.export_opml }}" aria-label="{{ translations.export_opml }}">↓</a> <button type="button" class="link" data-action="import" title="{{ translations.import_opml }}" aria-label="{{ translations.import_opml }}">↑</button></span>{{ /if }}
+    {{ if sources.length }}<span>{{ String(sources.length) }} {{ countLabel("feed", sources.length) }} · opml <a href="/export.opml" download="subscriptions.opml" title="{{ translations.export_opml }}" aria-label="{{ translations.export_opml }}">↓</a> <button type="button" class="link" data-action="import" title="{{ translations.import_opml }}" aria-label="{{ translations.import_opml }}">↑</button></span>{{ /if }}
     <span>{{ name }} {{ version }}</span>
     <button type="button" class="link hide-side" data-toggle="side" title="{{ translations.hide_sidebar }} ([)">{{ translations.hide_sidebar }} <kbd>[</kbd></button>
   </div>

@@ -126,5 +126,12 @@
   "nothing_open": "nothing open",
   "pick_item_to_read": "Pick an item to read it here.",
   "move_items": "move",
-  "hide": "hide"
+  "hide": "hide",
+  "latest": "latest",
+  "no_change": "no change",
+  "no_items": "no items",
+  "posts_per_week": "Posts per week, last 8 weeks",
+  "older_items_readable": "older items, still readable",
+  "reading_pane": "Reading pane",
+  "show_reading_pane": "Show reading pane"
 }

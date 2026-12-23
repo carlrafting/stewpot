@@ -1,10 +1,10 @@
 <article class="card state-{{ source.state }}" data-feed-id="{{ source.id }}" aria-labelledby="card-{{ source.id }}">
-  <div class="hd"><i class="sw sw-{{ source.swatch }}"></i>{{ source.format }} · {{ String(source.itemCount) }} {{ source.itemCount === 1 ? translations.item : translations.items }}<span class="st"><i class="dot"></i>{{ source.stateLabel }}</span></div>
+  <div class="hd"><i class="sw sw-{{ source.swatch }}"></i>{{ source.format }} · {{ String(source.itemCount) }} {{ countLabel("item", source.itemCount) }}<span class="st"><i class="dot"></i>{{ source.stateLabel }}</span></div>
   <h3 id="card-{{ source.id }}"><a href="/?source={{ encodeURIComponent(source.id) }}">{{ source.hostname }}</a></h3>
   {{ if source.state === "failed" }}
-  <p class="err">Last fetch failed {{ source.failedAt }}{{ if source.fetched }}<br>last good fetch {{ source.fetched }}{{ /if }}</p>
+  <p class="err">{{ translations.fetch_failed_title }} {{ source.failedAt }}{{ if source.fetched }}<br>{{ translations.last_good_fetch }} {{ source.fetched }}{{ /if }}</p>
   {{ else }}
-  <div class="row"><span class="n">{{ if source.fetchedAgo }}fetched {{ source.fetchedAgo }}{{ else }}not fetched yet{{ /if }}</span><span class="bars" role="img" aria-label="Posts per week, last 8 weeks">{{ for h of source.sparkline }}<i style="height:{{ Math.max(h, 8) }}%"></i>{{ /for }}</span></div>
+  <div class="row"><span class="n">{{ if source.fetchedAgo }}{{ translations.fetched }} {{ source.fetchedAgo }}{{ else }}{{ translations.not_fetched_yet }}{{ /if }}</span><span class="bars" role="img" aria-label="{{ translations.posts_per_week }}">{{ for h of source.sparkline }}<i style="height:{{ Math.max(h, 8) }}%"></i>{{ /for }}</span></div>
   {{ if source.latest.length }}
   <ul>
     {{ for item of source.latest }}
@@ -14,8 +14,8 @@
   {{ /if }}
   {{ /if }}
   <div class="ft">
-    <a href="/?source={{ encodeURIComponent(source.id) }}">read {{ String(source.itemCount) }} →</a>
-    <button type="button" class="link" data-fetch="{{ source.id }}">{{ source.state === "failed" ? "retry" : "fetch" }}</button>
+    <a href="/?source={{ encodeURIComponent(source.id) }}">{{ translations.read }} {{ String(source.itemCount) }} →</a>
+    <button type="button" class="link" data-fetch="{{ source.id }}">{{ source.state === "failed" ? translations.retry : translations.fetch }}</button>
     <button type="button" class="link" data-unsubscribe="{{ source.id }}" data-host="{{ source.hostname }}">{{ translations.unsubscribe }}</button>
   </div>
 </article>

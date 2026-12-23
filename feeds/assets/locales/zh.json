@@ -126,5 +126,12 @@
   "nothing_open": "未打开文章",
   "pick_item_to_read": "选择一篇文章在此阅读。",
   "move_items": "移动",
-  "hide": "隐藏"
+  "hide": "隐藏",
+  "latest": "最新",
+  "no_change": "无变化",
+  "no_items": "没有文章",
+  "posts_per_week": "最近 8 周每周文章数",
+  "older_items_readable": "较旧的文章仍可阅读",
+  "reading_pane": "阅读窗格",
+  "show_reading_pane": "显示阅读窗格"
 }

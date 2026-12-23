@@ -126,5 +126,12 @@
   "nothing_open": "niets geopend",
   "pick_item_to_read": "Kies een bericht om het hier te lezen.",
   "move_items": "navigeren",
-  "hide": "verbergen"
+  "hide": "verbergen",
+  "latest": "nieuwste",
+  "no_change": "geen wijziging",
+  "no_items": "geen berichten",
+  "posts_per_week": "Berichten per week, laatste 8 weken",
+  "older_items_readable": "oudere berichten, nog leesbaar",
+  "reading_pane": "Leesvenster",
+  "show_reading_pane": "Leesvenster tonen"
 }

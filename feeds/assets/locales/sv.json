@@ -126,5 +126,12 @@
   "nothing_open": "Inget öppet",
   "pick_item_to_read": "Välj ett inlägg att läsa här.",
   "move_items": "Flytta",
-  "hide": "Dölj"
+  "hide": "Dölj",
+  "latest": "senaste",
+  "no_change": "ingen ändring",
+  "no_items": "inga inlägg",
+  "posts_per_week": "Inlägg per vecka, senaste 8 veckorna",
+  "older_items_readable": "äldre inlägg, fortfarande läsbara",
+  "reading_pane": "Läspanel",
+  "show_reading_pane": "Visa läspanel"
 }

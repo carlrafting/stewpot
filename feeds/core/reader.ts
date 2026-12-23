@@ -5,6 +5,8 @@ import type { FeedItem } from "./main.ts";
 import denoConfig from "../deno.json" with { type: "json" };
 import { type FeedData, fetchFeed } from "./main.ts";
 import {
+  clearLocaleCookie,
+  countLabel,
   getTranslations,
   isReaderLocale,
   localeCookie,
@@ -148,6 +150,7 @@ export async function app(
     es: await fetchFile("../assets/locales/es.json"),
     zh: await fetchFile("../assets/locales/zh.json"),
     ru: await fetchFile("../assets/locales/ru.json"),
+    uk: await fetchFile("../assets/locales/uk.json"),
     fi: await fetchFile("../assets/locales/fi.json"),
     ja: await fetchFile("../assets/locales/ja.json"),
     ar: await fetchFile("../assets/locales/ar.json"),
@@ -273,6 +276,8 @@ export async function app(
       sources: ids ? sources.filter((source) => ids.has(source.id)) : sources,
       translations: getTranslations(locale),
       locale,
+      countLabel: (kind: "feed" | "item" | "source", count: number) =>
+        countLabel(locale, kind, count),
     })).content;
   };
 
@@ -342,6 +347,8 @@ export async function app(
       ...data,
       locale,
       translations,
+      countLabel: (kind: "feed" | "item" | "source", count: number) =>
+        countLabel(locale, kind, count),
     });
     const headers = new Headers(htmlContentType);
     headers.set("content-security-policy", contentSecurityPolicy);
@@ -410,6 +417,23 @@ export async function app(
           "set-cookie": localeCookie(locale, url.protocol === "https:"),
         });
         return new Response(null, { status: 303, headers });
+      }
+
+      if (url.pathname === "/locale/reset") {
+        if (request.method !== "POST") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { allow: "POST" },
+          });
+        }
+
+        return new Response(null, {
+          status: 303,
+          headers: {
+            location: "/",
+            "set-cookie": clearLocaleCookie(url.protocol === "https:"),
+          },
+        });
       }
 
       if (url.pathname === "/import") {
