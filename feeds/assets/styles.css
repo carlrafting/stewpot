@@ -1310,7 +1310,8 @@
 
     & form {
       display: flex;
-      flex: none;
+      flex-wrap: wrap;
+      flex: 0 1 auto;
       align-items: center;
       gap: 0.5rem;
     }

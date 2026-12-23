@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import {
+  clearLocaleCookie,
   countLabel,
   getTranslations,
   localeCookie,
@@ -93,6 +94,10 @@ Deno.test("reader locale provides translated labels and a secure preference cook
   assertEquals(
     localeCookie("sv", true),
     "feeds-locale=sv; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly; Secure",
+  );
+  assertEquals(
+    clearLocaleCookie(true),
+    "feeds-locale=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly; Secure",
   );
 });
 
