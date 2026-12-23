@@ -413,19 +413,19 @@ export function toSourceView(
   };
   if (state?.status === "failed") {
     view.state = "failed";
-    view.stateLabel = "failed";
+    view.stateLabel = getTranslations(locale).failed;
     view.failedAt = formatDateTime(state.at, now, locale);
   } else if (state?.status === "not-modified") {
     view.state = "no-change";
-    view.stateLabel = "no change";
+    view.stateLabel = getTranslations(locale).no_change;
   } else if (!fetchedAt && items.length === 0) {
     view.state = "never";
-    view.stateLabel = "not fetched";
+    view.stateLabel = getTranslations(locale).not_fetched_yet;
   } else {
     const newest = sorted[0]?.date;
     view.stateLabel = newest
-      ? `latest ${shortDate(newest, now, locale)}`
-      : "no items";
+      ? `${getTranslations(locale).latest} ${shortDate(newest, now, locale)}`
+      : getTranslations(locale).no_items;
   }
   return view;
 }

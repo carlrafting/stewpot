@@ -126,5 +126,12 @@
   "nothing_open": "Rien d’ouvert",
   "pick_item_to_read": "Choisissez un article à lire ici.",
   "move_items": "naviguer",
-  "hide": "Masquer"
+  "hide": "Masquer",
+  "latest": "plus récent",
+  "no_change": "aucun changement",
+  "no_items": "aucun article",
+  "posts_per_week": "Articles par semaine, 8 dernières semaines",
+  "older_items_readable": "articles plus anciens, toujours lisibles",
+  "reading_pane": "Volet de lecture",
+  "show_reading_pane": "Afficher le volet de lecture"
 }

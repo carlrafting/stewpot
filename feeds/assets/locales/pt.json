@@ -126,5 +126,12 @@
   "nothing_open": "nada aberto",
   "pick_item_to_read": "Escolha um item para lê-lo aqui.",
   "move_items": "navegar",
-  "hide": "ocultar"
+  "hide": "ocultar",
+  "latest": "mais recente",
+  "no_change": "sem alterações",
+  "no_items": "nenhum item",
+  "posts_per_week": "Itens por semana, últimas 8 semanas",
+  "older_items_readable": "itens anteriores, ainda legíveis",
+  "reading_pane": "Painel de leitura",
+  "show_reading_pane": "Mostrar painel de leitura"
 }

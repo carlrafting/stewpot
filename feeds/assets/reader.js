@@ -197,7 +197,14 @@ const importInput = $('[name="import-file"]');
 const describeImport = ({ added, skipped }) => {
   if (added === 0 && skipped.length === 0) return t("no_feeds_found");
   if (added === 0) return t("no_new_feeds_skipped", { count: skipped.length });
-  const feeds = t(added === 1 ? "feed" : "feeds");
+  const category = locale === "uk"
+    ? new Intl.PluralRules(locale).select(added)
+    : added === 1
+    ? "one"
+    : "other";
+  const feeds = locale === "uk" && category === "few"
+    ? "стрічки"
+    : t(category === "one" ? "feed" : "feeds");
   return skipped.length > 0
     ? t("imported_with_skipped", {
       count: added,
@@ -323,7 +330,7 @@ document.addEventListener("click", async (event) => {
   if (!button || button.disabled) return;
   button.disabled = true;
   const label = button.textContent;
-  button.textContent = "fetching…";
+  button.textContent = t("fetching");
   try {
     const ok = await fetchOne(button.dataset.fetch);
     reloadWith(ok ? t("fetched") : t("unable_fetch_feed"));

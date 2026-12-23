@@ -170,6 +170,7 @@ Deno.test("reader localizes the redesigned interface", async () => {
       ["es", "Fuentes de feeds"],
       ["zh", "订阅源"],
       ["ru", "Источники лент"],
+      ["uk", "Джерела стрічок"],
       ["fi", "Syötteiden lähteet"],
       ["ja", "フィードのソース"],
       ["ar", "مصادر الخلاصات"],
@@ -226,6 +227,17 @@ Deno.test("reader localizes the redesigned interface", async () => {
     'value="pt" selected>Português (Brasil)',
   );
 
+  const ukrainian = await handler.fetch(
+    new Request("http://localhost/settings", {
+      headers: { "accept-language": "uk-UA,uk;q=0.9,en;q=0.8" },
+    }),
+    handlerInfo,
+  );
+  const ukrainianHtml = await ukrainian.text();
+  assertStringIncludes(ukrainianHtml, '<html lang="uk" dir="ltr"');
+  assertStringIncludes(ukrainianHtml, "Налаштування");
+  assertStringIncludes(ukrainianHtml, 'value="uk" selected>Українська');
+
   const germanFirstRun = await handler.fetch(
     new Request("http://localhost/", {
       headers: { "accept-language": "de" },
@@ -258,7 +270,9 @@ Deno.test("reader localizes the redesigned interface", async () => {
   assertStringIncludes(germanPaneHtml, "Seitenleiste ausblenden");
   assertStringIncludes(germanPaneHtml, "navigieren");
 
-  for (const locale of ["zh", "ru", "fi", "ja", "ar", "fa", "hi", "nl", "pt"]) {
+  for (
+    const locale of ["zh", "ru", "uk", "fi", "ja", "ar", "fa", "hi", "nl", "pt"]
+  ) {
     const selection = await handler.fetch(
       new Request("https://localhost/locale", {
         method: "POST",
@@ -1201,6 +1215,16 @@ Deno.test("reader shows source cards", async () => {
     assertStringIncludes(html, "rss · 2 items");
     assertStringIncludes(html, 'href="/export.opml"');
     assertStringIncludes(html, 'data-action="import"');
+
+    const ukrainian = await handler.fetch(
+      new Request("http://localhost/sources", {
+        headers: { "accept-language": "uk-UA" },
+      }),
+      handlerInfo,
+    );
+    const ukrainianHtml = await ukrainian.text();
+    assertStringIncludes(ukrainianHtml, "1 стрічка · 2 записи");
+    assertStringIncludes(ukrainianHtml, "rss · 2 записи");
   });
 });
 

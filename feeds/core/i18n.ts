@@ -5,6 +5,7 @@ import fr from "../assets/locales/fr.json" with { type: "json" };
 import es from "../assets/locales/es.json" with { type: "json" };
 import zh from "../assets/locales/zh.json" with { type: "json" };
 import ru from "../assets/locales/ru.json" with { type: "json" };
+import uk from "../assets/locales/uk.json" with { type: "json" };
 import fi from "../assets/locales/fi.json" with { type: "json" };
 import ja from "../assets/locales/ja.json" with { type: "json" };
 import ar from "../assets/locales/ar.json" with { type: "json" };
@@ -21,6 +22,7 @@ export type ReaderLocale =
   | "es"
   | "zh"
   | "ru"
+  | "uk"
   | "fi"
   | "ja"
   | "ar"
@@ -158,6 +160,13 @@ export type ReaderTranslations = {
   pick_item_to_read: string;
   move_items: string;
   hide: string;
+  latest: string;
+  no_change: string;
+  no_items: string;
+  posts_per_week: string;
+  older_items_readable: string;
+  reading_pane: string;
+  show_reading_pane: string;
 };
 
 const translations: Record<ReaderLocale, ReaderTranslations> = {
@@ -168,6 +177,7 @@ const translations: Record<ReaderLocale, ReaderTranslations> = {
   es,
   zh,
   ru,
+  uk,
   fi,
   ja,
   ar,
@@ -183,6 +193,28 @@ export function isReaderLocale(locale: unknown): locale is ReaderLocale {
 
 export function getTranslations(locale: ReaderLocale): ReaderTranslations {
   return translations[locale];
+}
+
+/** Label following a count; Ukrainian distinguishes one, few, and many. */
+export function countLabel(
+  locale: ReaderLocale,
+  kind: "feed" | "item" | "source",
+  count: number,
+): string {
+  const messages = getTranslations(locale);
+  if (locale === "uk") {
+    const category = new Intl.PluralRules(locale).select(count);
+    if (kind === "source") return category === "one" ? "джерела" : "джерел";
+    if (category === "few") return kind === "feed" ? "стрічки" : "записи";
+    if (category === "one") return messages[kind];
+    return kind === "feed" ? messages.feeds : messages.items;
+  }
+  const plural = kind === "feed"
+    ? messages.feeds
+    : kind === "item"
+    ? messages.items
+    : messages.sources;
+  return count === 1 ? messages[kind] : plural;
 }
 
 export function resolveReaderLocale(request: Request): ReaderLocale {

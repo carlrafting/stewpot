@@ -11,6 +11,7 @@ import {
   SubscriptionError,
 } from "./main.ts";
 import {
+  countLabel,
   getTranslations,
   isReaderLocale,
   localeCookie,
@@ -153,6 +154,7 @@ export async function app(
     es: await fetchFile("../assets/locales/es.json"),
     zh: await fetchFile("../assets/locales/zh.json"),
     ru: await fetchFile("../assets/locales/ru.json"),
+    uk: await fetchFile("../assets/locales/uk.json"),
     fi: await fetchFile("../assets/locales/fi.json"),
     ja: await fetchFile("../assets/locales/ja.json"),
     ar: await fetchFile("../assets/locales/ar.json"),
@@ -278,6 +280,8 @@ export async function app(
       sources: ids ? sources.filter((source) => ids.has(source.id)) : sources,
       translations: getTranslations(locale),
       locale,
+      countLabel: (kind: "feed" | "item" | "source", count: number) =>
+        countLabel(locale, kind, count),
     })).content;
   };
 
@@ -347,6 +351,8 @@ export async function app(
       ...data,
       locale,
       translations,
+      countLabel: (kind: "feed" | "item" | "source", count: number) =>
+        countLabel(locale, kind, count),
     });
     const headers = new Headers(htmlContentType);
     headers.set("content-security-policy", contentSecurityPolicy);
