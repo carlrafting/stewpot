@@ -255,3 +255,9 @@ export function localeCookie(locale: ReaderLocale, secure: boolean): string {
     secure ? "; Secure" : ""
   }`;
 }
+
+export function clearLocaleCookie(secure: boolean): string {
+  return `feeds-locale=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly${
+    secure ? "; Secure" : ""
+  }`;
+}

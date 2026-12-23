@@ -294,6 +294,7 @@ Deno.test("reader localizes the redesigned interface", async () => {
     );
     const settingsHtml = await settings.text();
     assertStringIncludes(settingsHtml, `value="${locale}" selected`);
+    assertStringIncludes(settingsHtml, "Reset language");
     const direction = locale === "ar" || locale === "fa" ? "rtl" : "ltr";
     const language = locale === "zh"
       ? "zh-Hans"
@@ -321,6 +322,24 @@ Deno.test("reader localizes the redesigned interface", async () => {
     "feeds-locale=fr",
   );
   assertStringIncludes(selectLocale.headers.get("set-cookie") ?? "", "Secure");
+
+  const resetLocale = await handler.fetch(
+    new Request("https://localhost/locale/reset", { method: "POST" }),
+    handlerInfo,
+  );
+  assertEquals(resetLocale.status, 303);
+  assertEquals(resetLocale.headers.get("location"), "/");
+  assertEquals(
+    resetLocale.headers.get("set-cookie"),
+    "feeds-locale=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly; Secure",
+  );
+  const resetPage = await handler.fetch(
+    new Request("http://localhost/", {
+      headers: { "accept-language": "de-DE,de;q=0.9,en;q=0.8" },
+    }),
+    handlerInfo,
+  );
+  assertStringIncludes(await resetPage.text(), '<html lang="de"');
 
   const persisted = await handler.fetch(
     new Request("http://localhost/", {

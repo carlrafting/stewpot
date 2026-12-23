@@ -11,6 +11,7 @@ import {
   SubscriptionError,
 } from "./main.ts";
 import {
+  clearLocaleCookie,
   countLabel,
   getTranslations,
   isReaderLocale,
@@ -563,6 +564,23 @@ export async function app(
           "set-cookie": localeCookie(locale, url.protocol === "https:"),
         });
         return new Response(null, { status: 303, headers });
+      }
+
+      if (url.pathname === "/locale/reset") {
+        if (request.method !== "POST") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { allow: "POST" },
+          });
+        }
+
+        return new Response(null, {
+          status: 303,
+          headers: {
+            location: "/",
+            "set-cookie": clearLocaleCookie(url.protocol === "https:"),
+          },
+        });
       }
 
       if (url.pathname === "/import") {
