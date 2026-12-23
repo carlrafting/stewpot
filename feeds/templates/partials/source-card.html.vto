@@ -1,5 +1,5 @@
 <article class="card state-{{ source.state }}" data-feed-id="{{ source.id }}" aria-labelledby="card-{{ source.id }}">
-  <div class="hd"><i class="sw sw-{{ source.swatch }}"></i>{{ source.format }} · {{ String(source.itemCount) }} {{ source.itemCount === 1 ? translations.item : translations.items }}<span class="st"><i class="dot"></i>{{ source.stateLabel }}</span></div>
+  <div class="hd"><i class="sw sw-{{ source.swatch }}"></i>{{ source.format }} · {{ String(source.itemCount) }} {{ countLabel("item", source.itemCount) }}<span class="st"><i class="dot"></i>{{ source.stateLabel }}</span></div>
   <h3 id="card-{{ source.id }}"><a href="/?source={{ encodeURIComponent(source.id) }}">{{ source.hostname }}</a></h3>
   {{ if source.state === "failed" }}
   <p class="err">{{ translations.fetch_failed_title }} {{ source.failedAt }}{{ if source.fetched }}<br>{{ translations.last_good_fetch }} {{ source.fetched }}{{ /if }}</p>

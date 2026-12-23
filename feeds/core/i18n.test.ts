@@ -1,5 +1,10 @@
 import { assertEquals } from "@std/assert";
-import { getTranslations, localeCookie, resolveReaderLocale } from "./i18n.ts";
+import {
+  countLabel,
+  getTranslations,
+  localeCookie,
+  resolveReaderLocale,
+} from "./i18n.ts";
 
 Deno.test("reader locale follows the best supported Accept-Language preference", () => {
   assertEquals(
@@ -84,6 +89,7 @@ Deno.test("reader locale provides translated labels and a secure preference cook
   assertEquals(getTranslations("de").feed_sources, "Feed-Quellen");
   assertEquals(getTranslations("fr").feed_sources, "Sources de flux");
   assertEquals(getTranslations("es").feed_sources, "Fuentes de feeds");
+  assertEquals(getTranslations("uk").settings, "Налаштування");
   assertEquals(
     localeCookie("sv", true),
     "feeds-locale=sv; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly; Secure",
@@ -95,10 +101,12 @@ Deno.test("reader locale bundles contain the same translation keys", () => {
   for (
     const locale of [
       "de",
+      "sv",
       "fr",
       "es",
       "zh",
       "ru",
+      "uk",
       "fi",
       "ja",
       "ar",
@@ -124,11 +132,31 @@ Deno.test("reader locale bundles contain the same translation keys", () => {
   }
 });
 
+Deno.test("Ukrainian count labels use the correct plural forms", () => {
+  for (
+    const [count, feed, item, source] of [
+      [0, "стрічок", "записів", "джерел"],
+      [1, "стрічка", "запис", "джерела"],
+      [2, "стрічки", "записи", "джерел"],
+      [5, "стрічок", "записів", "джерел"],
+      [11, "стрічок", "записів", "джерел"],
+      [21, "стрічка", "запис", "джерела"],
+      [22, "стрічки", "записи", "джерел"],
+    ] as const
+  ) {
+    assertEquals(countLabel("uk", "feed", count), feed);
+    assertEquals(countLabel("uk", "item", count), item);
+    assertEquals(countLabel("uk", "source", count), source);
+  }
+  assertEquals(countLabel("en", "feed", 2), "feeds");
+});
+
 Deno.test("reader resolves new browser languages and saved preferences", () => {
   for (
     const locale of [
       "zh",
       "ru",
+      "uk",
       "fi",
       "ja",
       "ar",

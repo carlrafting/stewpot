@@ -5,7 +5,7 @@
   {{ else }}
   <header class="top">
     <h1>{{ current ? current.hostname : translations.everything }}</h1>
-    <span class="sub">{{ if current }}{{ current.format }} · {{ String(current.itemCount) }} {{ current.itemCount === 1 ? translations.item : translations.items }}{{ else }}{{ String(itemTotal) }} {{ itemTotal === 1 ? translations.item : translations.items }} {{ translations.from }} {{ String(sources.length) }} {{ sources.length === 1 ? translations.source : translations.sources }}{{ /if }}</span>
+    <span class="sub">{{ if current }}{{ current.format }} · {{ String(current.itemCount) }} {{ countLabel("item", current.itemCount) }}{{ else }}{{ String(itemTotal) }} {{ countLabel("item", itemTotal) }} {{ translations.from }} {{ String(sources.length) }} {{ countLabel("source", sources.length) }}{{ /if }}</span>
     <div class="act">
       {{ if current }}
       <a class="btn" href="{{ current.url }}" rel="noopener noreferrer" target="_blank">{{ translations.feed_link }} ↗</a>
