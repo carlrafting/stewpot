@@ -1,5 +1,6 @@
 import MarkdownIt from "markdown-it";
 import type { Block, Document } from "./data.ts";
+import { parseHttpUrl } from "./urls.ts";
 
 const markdown = new MarkdownIt({ html: false, linkify: false });
 
@@ -20,17 +21,6 @@ function escapeHtml(value: string): string {
     })[character]!);
 }
 
-function safeHttpUrl(value: string): string | null {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:"
-      ? url.href
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 export function renderDocumentBlocks(blocks: Block[]): string {
   return [...blocks]
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
@@ -47,7 +37,7 @@ export function renderDocumentBlocks(blocks: Block[]): string {
             escapeHtml(block.content.body).replace(/\r?\n/g, "<br>\n")
           }</p>`;
         case "media": {
-          const url = safeHttpUrl(block.content.url);
+          const url = parseHttpUrl(block.content.url);
           if (!url) {
             throw new DocumentRenderError(
               `Block "${block.id}" has an invalid media URL.`,
@@ -62,7 +52,7 @@ export function renderDocumentBlocks(blocks: Block[]): string {
           return `<figure>${image}${caption}</figure>`;
         }
         case "file": {
-          const url = safeHttpUrl(block.content.url);
+          const url = parseHttpUrl(block.content.url);
           if (!url) {
             throw new DocumentRenderError(
               `Block "${block.id}" has an invalid file URL.`,
