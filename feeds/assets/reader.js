@@ -323,7 +323,7 @@ document.addEventListener("click", async (event) => {
   if (!button || button.disabled) return;
   button.disabled = true;
   const label = button.textContent;
-  button.textContent = "fetching…";
+  button.textContent = t("fetching");
   try {
     const ok = await fetchOne(button.dataset.fetch);
     reloadWith(ok ? t("fetched") : t("unable_fetch_feed"));

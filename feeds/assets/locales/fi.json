@@ -126,5 +126,12 @@
   "nothing_open": "ei avointa artikkelia",
   "pick_item_to_read": "Valitse artikkeli luettavaksi tässä.",
   "move_items": "liiku",
-  "hide": "piilota"
+  "hide": "piilota",
+  "latest": "uusin",
+  "no_change": "ei muutosta",
+  "no_items": "ei artikkeleita",
+  "posts_per_week": "Artikkelit viikottain, viimeiset 8 viikkoa",
+  "older_items_readable": "vanhemmat artikkelit, edelleen luettavissa",
+  "reading_pane": "Lukupaneeli",
+  "show_reading_pane": "Näytä lukupaneeli"
 }

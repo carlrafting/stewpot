@@ -41,7 +41,7 @@
   {{ /if }}
   {{ for group of groups }}
   <section class="day" aria-label="{{ group.label }}">
-    <h2 class="day-label">{{ group.label }}{{ if current && current.state === "failed" && group === groups[0] }} · older items, still readable{{ /if }}</h2>
+    <h2 class="day-label">{{ group.label }}{{ if current && current.state === "failed" && group === groups[0] }} · {{ translations.older_items_readable }}{{ /if }}</h2>
     <ol class="items">
       {{ for item of group.items }}
       {{ include "partials/item.html.vto" { item } }}
@@ -55,12 +55,12 @@
   {{ /if }}
 </main>
 {{ if sources.length }}
-<article class="pane" id="pane" aria-label="Reading pane">
+<article class="pane" id="pane" aria-label="{{ translations.reading_pane }}">
   <div class="grip" role="separator" aria-orientation="vertical" aria-label="Resize reading pane" tabindex="0" title="Drag to resize, or use ← → when focused"></div>
   <div class="pane-body">
     {{ include "partials/pane.html.vto" }}
   </div>
 </article>
-<button type="button" class="peek peek-reader" data-toggle="reader" title="Show reading pane (\)">⇤ reader <kbd>\</kbd></button>
+<button type="button" class="peek peek-reader" data-toggle="reader" title="{{ translations.show_reading_pane }} (\)">⇤ {{ translations.read }} <kbd>\</kbd></button>
 {{ /if }}
 {{ /layout }}

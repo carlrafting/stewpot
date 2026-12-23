@@ -158,6 +158,13 @@ export type ReaderTranslations = {
   pick_item_to_read: string;
   move_items: string;
   hide: string;
+  latest: string;
+  no_change: string;
+  no_items: string;
+  posts_per_week: string;
+  older_items_readable: string;
+  reading_pane: string;
+  show_reading_pane: string;
 };
 
 const translations: Record<ReaderLocale, ReaderTranslations> = {

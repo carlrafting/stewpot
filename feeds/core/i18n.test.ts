@@ -77,6 +77,10 @@ Deno.test("reader locale provides translated labels and a secure preference cook
   assertEquals(getTranslations("sv").hide_sidebar, "Dölj sidofält");
   assertEquals(getTranslations("sv").previous, "Föregående");
   assertEquals(getTranslations("sv").next, "Nästa");
+  assertEquals(getTranslations("sv").latest, "senaste");
+  assertEquals(getTranslations("sv").no_change, "ingen ändring");
+  assertEquals(getTranslations("sv").no_items, "inga inlägg");
+  assertEquals(getTranslations("sv").reading_pane, "Läspanel");
   assertEquals(getTranslations("de").feed_sources, "Feed-Quellen");
   assertEquals(getTranslations("fr").feed_sources, "Sources de flux");
   assertEquals(getTranslations("es").feed_sources, "Fuentes de feeds");

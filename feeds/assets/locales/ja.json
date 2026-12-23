@@ -126,5 +126,12 @@
   "nothing_open": "開いている記事はありません",
   "pick_item_to_read": "記事を選択するとここで読めます。",
   "move_items": "移動",
-  "hide": "隠す"
+  "hide": "隠す",
+  "latest": "最新",
+  "no_change": "変更なし",
+  "no_items": "記事なし",
+  "posts_per_week": "過去8週間の記事数",
+  "older_items_readable": "古い記事は引き続き読めます",
+  "reading_pane": "読書ペイン",
+  "show_reading_pane": "読書ペインを表示"
 }
