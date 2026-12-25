@@ -24,6 +24,13 @@ browser's `Accept-Language` preference and lets you override it with the
 language selector in the footer. Your selection is saved in a cookie and takes
 precedence over the browser preference.
 
+## Reader timezone
+
+The web reader uses your browser's timezone for dates and day groupings by
+default. Change it in Settings with an IANA timezone such as
+`America/Los_Angeles`; the override is saved in a cookie. Choose **Use browser
+timezone** to clear the override and follow the browser setting again.
+
 ## Where data is stored
 
 By default the CLI keeps its config, feeds and items in `~/.stewpot/feeds`. Set

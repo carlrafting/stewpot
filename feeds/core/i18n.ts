@@ -40,6 +40,10 @@ export type ReaderTranslations = {
   import: string;
   export: string;
   language: string;
+  timezone: string;
+  timezone_description: string;
+  save_timezone: string;
+  use_browser_timezone: string;
   from: string;
   source: string;
   paste_feed_url: string;
