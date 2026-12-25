@@ -1,29 +1,31 @@
 {{ layout "./document.vto" }}
 
-<header>
-  <nav class="skiplinks">
-    <a href="#main" class="skiplink">Skip to main content</a>
-  </nav>
-  <div class="meta">
-    <a href="/">@stewpot/manage</a>
-    <span class="version">{{ version }}</span>
-  </div>
+<a href="#main" class="skiplink">Skip to main content</a>
+<aside class="sidebar">
+  <a class="brand" href="/" aria-label="Stewpot manage">
+    {{ include "components/logo.vto" }}<span>manage</span>
+  </a>
+  <a class="sidebar-add" href="/documents/new/">+ New document</a>
   {{ if nav }}
-  <nav>
+  <nav class="nav" aria-label="Manage">
+    <h2>Manage</h2>
     {{ for link of nav }}
-    <a href="{{ link.href }}">{{ link.text }}</a>
+    <a href="{{ link.href }}"{{ if url && (url.pathname === link.href || (link.href !== "/" && url.pathname.startsWith(link.href)) || (link.href === "/documents/" && url.pathname.startsWith("/document/"))) }} aria-current="page"{{ /if }}>{{ link.text }}</a>
     {{ /for }}
   </nav>
   {{ /if }}
+  <div class="sidebar-foot">@stewpot/manage {{ version }}</div>
+</aside>
+
+<main id="main" tabindex="-1">
+  <header class="page-header">
   {{ if title }}
-  <h1>{{ title }}</h1>
+    <h1>{{ title }}</h1>
   {{ /if }}
   {{ if description }}
-    <p>{{ description }}</p>
+    <p class="page-description">{{ description }}</p>
   {{ /if }}
-</header>
-
-<main id="main">
+  </header>
 {{ content }}
 </main>
 

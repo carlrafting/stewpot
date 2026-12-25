@@ -118,6 +118,39 @@ Deno.test("documents page renders when the session cookie is present", async () 
     assertStringIncludes(page, '<label for="title">Title</label>');
     assertStringIncludes(page, 'name="title"');
     assertStringIncludes(page, '<label for="path">Public path</label>');
+    assertStringIncludes(page, 'href="/documents/" aria-current="page"');
+    assertStringIncludes(page, 'href="/settings/"');
+    assertStringIncludes(page, 'content="light dark"');
+  } finally {
+    await closeTestHandler(root);
+  }
+});
+
+Deno.test("dashboard and empty documents page provide navigation", async () => {
+  const root = await Deno.makeTempDir();
+  try {
+    const handler = await createTestHandler(root);
+    const initial = await handler.fetch(
+      new Request("https://example.com/"),
+      createInfo(),
+    );
+    const sessionId = getSessionId(initial);
+    const headers = { cookie: `session=${sessionId}` };
+    const dashboard = await handler.fetch(
+      new Request("https://example.com/", { headers }),
+      createInfo(),
+    );
+    const dashboardHtml = await dashboard.text();
+    assertStringIncludes(dashboardHtml, 'href="/" aria-current="page"');
+    assertStringIncludes(dashboardHtml, "View documents");
+
+    const documents = await handler.fetch(
+      new Request("https://example.com/documents/", { headers }),
+      createInfo(),
+    );
+    const documentsHtml = await documents.text();
+    assertStringIncludes(documentsHtml, "No documents yet.");
+    assertStringIncludes(documentsHtml, 'href="./new/"');
   } finally {
     await closeTestHandler(root);
   }

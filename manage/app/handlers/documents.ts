@@ -71,7 +71,7 @@ export default [
       { render, url, headers, connections }: RouteContext,
     ): Promise<Response> {
       const title = "Documents";
-      const description = "Edit &amp; create new documents";
+      const description = "Edit and create documents.";
       const kv = getConnection(connections, "kv");
       if (!kv) throw new Error("No connection with provided key found!");
       const data: { documents: Document[] } = { documents: [] };
