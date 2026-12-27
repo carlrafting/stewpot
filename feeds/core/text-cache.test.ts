@@ -5,7 +5,7 @@ import {
 } from "@std/assert";
 import { spy } from "@std/testing/mock";
 import type { FeedItem } from "./main.ts";
-import { TextCache } from "./text-cache.ts";
+import { TextCache } from "../../reader/text-cache.ts";
 
 const item = (id: string, content: string): FeedItem => ({
   id,

@@ -344,8 +344,8 @@
           "jsr:@stewpot/cli@0.2",
           "jsr:@stewpot/design@0.1",
           "jsr:@stewpot/html@~0.3.2",
-          "npm:feedsmith@^2.9.6",
-          "npm:ventojs@^2.4.2"
+          "jsr:@stewpot/reader@0.1",
+          "npm:feedsmith@^2.9.6"
         ]
       },
       "html": {
@@ -372,6 +372,13 @@
           "jsr:@std/assert@^1.0.19",
           "jsr:@std/http@^1.1.4",
           "jsr:@std/path@^1.1.6"
+        ]
+      },
+      "reader": {
+        "dependencies": [
+          "jsr:@std/assert@^1.0.19",
+          "jsr:@stewpot/design@0.1",
+          "npm:ventojs@^2.4.2"
         ]
       },
       "routes": {

@@ -14,6 +14,8 @@ more is coming as it usually goes.
   [![JSR](https://jsr.io/badges/@stewpot/cli)](https://jsr.io/@stewpot/cli)
 - [@stewpot/feeds](/feeds/)
   [![JSR](https://jsr.io/badges/@stewpot/feeds)](https://jsr.io/@stewpot/feeds)
+- [@stewpot/reader](/reader/)
+  [![JSR](https://jsr.io/badges/@stewpot/reader)](https://jsr.io/@stewpot/reader)
 - [@stewpot/html](/html/)
   [![JSR](https://jsr.io/badges/@stewpot/html)](https://jsr.io/@stewpot/html)
 - [@stewpot/manage](/manage/)

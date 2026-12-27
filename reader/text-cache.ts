@@ -1,4 +1,4 @@
-import type { FeedItem } from "./main.ts";
+import type { ReaderItem as FeedItem } from "./types.ts";
 import { type ItemText, itemText } from "./view.ts";
 
 interface CachedText {

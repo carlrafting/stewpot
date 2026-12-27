@@ -4,7 +4,11 @@
  *
  * @module
  */
-import type { FeedData, FeedItem } from "./main.ts";
+import type {
+  FetchState,
+  ReaderFeed as FeedData,
+  ReaderItem as FeedItem,
+} from "./types.ts";
 import { getTranslations, type ReaderLocale } from "./i18n.ts";
 
 /** Swatch colours, assigned to sources in subscription order. */
@@ -16,12 +20,6 @@ export const swatches = [
   "ink",
   "hollow",
 ] as const;
-
-/** Outcome of the last fetch of a feed while this reader has been running. */
-export interface FetchState {
-  status: "updated" | "not-modified" | "failed";
-  at: Date;
-}
 
 /** A subscribed feed, as the sidebar, source cards and headers show it. */
 export interface SourceView {

@@ -10,7 +10,7 @@ import {
   timeAgo,
   toItemView,
   toSourceView,
-} from "./view.ts";
+} from "../../reader/view.ts";
 import type { FeedData, FeedItem } from "./main.ts";
 
 const now = new Date(2026, 11, 15, 21, 0);

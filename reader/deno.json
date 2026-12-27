@@ -1,0 +1,32 @@
+{
+  "name": "@stewpot/reader",
+  "description": "Web reader for feed applications",
+  "version": "0.1.0",
+  "license": "MIT",
+  "exports": {
+    ".": "./main.ts",
+    "./i18n": "./i18n.ts",
+    "./timezone": "./timezone.ts"
+  },
+  "imports": {
+    "@stewpot/design": "jsr:@stewpot/design@^0.1.0",
+    "@std/assert": "jsr:@std/assert@^1.0.19",
+    "ventojs": "npm:ventojs@^2.4.2"
+  },
+  "publish": {
+    "exclude": ["**/*.test.ts", "**/*_test.ts"]
+  },
+  "fmt": {
+    "exclude": ["assets/rss-icon.svg"]
+  },
+  "tasks": {
+    "test": "deno test -P",
+    "doc:lint": "deno doc --lint main.ts"
+  },
+  "permissions": {
+    "default": {
+      "read": true,
+      "net": true
+    }
+  }
+}
