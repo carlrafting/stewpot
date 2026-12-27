@@ -62,6 +62,10 @@
   "nothing_to_read": "Nothing to read yet",
   "no_posts": "Your sources haven't been fetched yet, or have no posts.",
   "save_language_description": "Choose the language used by the reader.",
+  "timezone": "Time zone",
+  "timezone_description": "Choose the timezone used for dates and times. By default, the reader uses your browser's timezone.",
+  "save_timezone": "Save timezone",
+  "use_browser_timezone": "Use browser timezone",
   "subscribed": "Subscribed to {host}",
   "unsubscribe": "unsubscribe",
   "confirm_unsubscribe": "Unsubscribe from {host}? Its saved posts will be removed.",
@@ -126,5 +130,12 @@
   "nothing_open": "nothing open",
   "pick_item_to_read": "Pick an item to read it here.",
   "move_items": "move",
-  "hide": "hide"
+  "hide": "hide",
+  "latest": "latest",
+  "no_change": "no change",
+  "no_items": "no items",
+  "posts_per_week": "Posts per week, last 8 weeks",
+  "older_items_readable": "older items, still readable",
+  "reading_pane": "Reading pane",
+  "show_reading_pane": "Show reading pane"
 }

@@ -2,7 +2,7 @@
 <main id="main" class="sources" tabindex="-1">
   <header class="top">
     <h1>{{ translations.sources }}</h1>
-    <span class="sub">{{ String(sources.length) }} {{ sources.length === 1 ? translations.feed : translations.feeds }} · {{ String(itemTotal) }} {{ itemTotal === 1 ? translations.item : translations.items }}{{ if failing }} · {{ String(failing) }} {{ translations.failed }}{{ /if }}</span>
+    <span class="sub">{{ String(sources.length) }} {{ countLabel("feed", sources.length) }} · {{ String(itemTotal) }} {{ countLabel("item", itemTotal) }}{{ if failing }} · {{ String(failing) }} {{ translations.failed }}{{ /if }}</span>
     <div class="act">
       <button type="button" class="btn" name="import" data-action="import">{{ translations.import }}</button>
       <a class="btn" href="/export.opml" download="subscriptions.opml">{{ translations.export }}</a>

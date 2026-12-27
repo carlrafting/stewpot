@@ -62,6 +62,10 @@
   "nothing_to_read": "Todavía no hay nada que leer",
   "no_posts": "Tus fuentes todavía no se han actualizado o no tienen artículos.",
   "save_language_description": "Elige el idioma del lector.",
+  "timezone": "Zona horaria",
+  "timezone_description": "Elige la zona horaria para las fechas y horas. De forma predeterminada, se usa la zona horaria del navegador.",
+  "save_timezone": "Guardar zona horaria",
+  "use_browser_timezone": "Usar zona del navegador",
   "subscribed": "Suscrito a {host}",
   "unsubscribe": "cancelar suscripción",
   "confirm_unsubscribe": "¿Cancelar la suscripción a {host}? Se eliminarán las publicaciones guardadas.",
@@ -126,5 +130,12 @@
   "nothing_open": "No hay nada abierto",
   "pick_item_to_read": "Elige un artículo para leerlo aquí.",
   "move_items": "moverse",
-  "hide": "Ocultar"
+  "hide": "Ocultar",
+  "latest": "más reciente",
+  "no_change": "sin cambios",
+  "no_items": "sin artículos",
+  "posts_per_week": "Artículos por semana, últimas 8 semanas",
+  "older_items_readable": "artículos anteriores, todavía legibles",
+  "reading_pane": "Panel de lectura",
+  "show_reading_pane": "Mostrar el panel de lectura"
 }

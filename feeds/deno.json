@@ -34,7 +34,6 @@
   },
   "publish": {
     "exclude": [
-      "**/*_test.ts",
       "**/*.test.ts",
       "fixtures",
       "**/__snapshots__/**",

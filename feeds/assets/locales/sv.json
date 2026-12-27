@@ -62,6 +62,10 @@
   "nothing_to_read": "Inget att läsa ännu",
   "no_posts": "Dina källor har inte hämtats ännu, eller så innehåller de inga inlägg.",
   "save_language_description": "Välj språket som läsaren använder.",
+  "timezone": "Tidszon",
+  "timezone_description": "Välj tidszonen som används för datum och tider. Som standard används webbläsarens tidszon.",
+  "save_timezone": "Spara tidszon",
+  "use_browser_timezone": "Använd webbläsarens tidszon",
   "subscribed": "Prenumererar på {host}",
   "unsubscribe": "avsluta prenumerationen",
   "confirm_unsubscribe": "Avsluta prenumerationen på {host}? Sparade inlägg tas bort.",
@@ -126,5 +130,12 @@
   "nothing_open": "Inget öppet",
   "pick_item_to_read": "Välj ett inlägg att läsa här.",
   "move_items": "Flytta",
-  "hide": "Dölj"
+  "hide": "Dölj",
+  "latest": "senaste",
+  "no_change": "ingen ändring",
+  "no_items": "inga inlägg",
+  "posts_per_week": "Inlägg per vecka, senaste 8 veckorna",
+  "older_items_readable": "äldre inlägg, fortfarande läsbara",
+  "reading_pane": "Läspanel",
+  "show_reading_pane": "Visa läspanel"
 }

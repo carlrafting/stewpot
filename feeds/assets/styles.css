@@ -1310,7 +1310,8 @@
 
     & form {
       display: flex;
-      flex: none;
+      flex-wrap: wrap;
+      flex: 0 1 auto;
       align-items: center;
       gap: 0.5rem;
     }
@@ -1345,6 +1346,29 @@
       font-size: 0.78125rem;
       line-height: 1.4;
       cursor: pointer;
+    }
+
+    & input[list] {
+      inline-size: 16rem;
+      max-inline-size: 100%;
+      padding-block: 0.4em;
+      padding-inline: 0.8em;
+      border: 1.5px solid var(--ink);
+      border-radius: var(--radius);
+      background: transparent;
+      font-family: var(--mono);
+    }
+  }
+
+  .timezone-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    max-inline-size: 100%;
+
+    & > form {
+      max-inline-size: 100%;
     }
   }
 

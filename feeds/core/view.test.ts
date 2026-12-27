@@ -52,6 +52,56 @@ Deno.test("day labels and short dates read naturally", () => {
   assertEquals(timeAgo(new Date(now.getTime() - 4 * 60_000), now), "4 min ago");
 });
 
+Deno.test("day labels, times, and grouping use the selected timezone", () => {
+  const now = new Date("2026-01-01T00:30:00Z");
+  const entries = [
+    item({ id: "before", published: "2025-12-31T23:45:00Z" }),
+    item({ id: "after", published: "2026-01-01T00:15:00Z" }),
+  ];
+  const views = entries.map((entry) =>
+    toItemView(
+      entry,
+      feed,
+      "ink",
+      now,
+      undefined,
+      "en",
+      "America/Los_Angeles",
+    )
+  );
+
+  assertEquals(views[0].time, "15:45");
+  assertEquals(
+    groupByDay(sortNewestFirst(views), now, "en", "America/Los_Angeles").map(
+      (group) => group.label,
+    ),
+    ["Today · Wed 31 Dec"],
+  );
+  assertEquals(
+    groupByDay(sortNewestFirst(views), now, "en", "UTC").map((group) =>
+      group.label
+    ),
+    ["Today · Thu 1 Jan", "Yesterday · Wed 31 Dec 2025"],
+  );
+  const frenchDay = new Intl.DateTimeFormat("fr", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "America/Los_Angeles",
+  }).format(new Date("2025-12-31T23:45:00Z"));
+  assertEquals(
+    dayLabel(
+      new Date("2025-12-31T23:45:00Z"),
+      now,
+      "fr",
+      "America/Los_Angeles",
+    ),
+    `${
+      new Intl.RelativeTimeFormat("fr", { numeric: "auto" }).format(0, "day")
+    } · ${frenchDay}`,
+  );
+});
+
 Deno.test("date and relative-time labels use the selected reader locale", () => {
   const date = new Date(2026, 11, 15, 20, 41);
   const germanDay = new Intl.DateTimeFormat("de", {

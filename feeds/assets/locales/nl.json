@@ -62,6 +62,10 @@
   "nothing_to_read": "Nog niets te lezen",
   "no_posts": "Je bronnen zijn nog niet opgehaald of bevatten geen berichten.",
   "save_language_description": "Kies de taal van de lezer.",
+  "timezone": "Tijdzone",
+  "timezone_description": "Kies de tijdzone voor datums en tijden. Standaard wordt de tijdzone van je browser gebruikt.",
+  "save_timezone": "Tijdzone opslaan",
+  "use_browser_timezone": "Browser-tijdzone gebruiken",
   "subscribed": "Geabonneerd op {host}",
   "unsubscribe": "uitschrijven",
   "confirm_unsubscribe": "Uitschrijven van {host}? Opgeslagen berichten worden verwijderd.",
@@ -126,5 +130,12 @@
   "nothing_open": "niets geopend",
   "pick_item_to_read": "Kies een bericht om het hier te lezen.",
   "move_items": "navigeren",
-  "hide": "verbergen"
+  "hide": "verbergen",
+  "latest": "nieuwste",
+  "no_change": "geen wijziging",
+  "no_items": "geen berichten",
+  "posts_per_week": "Berichten per week, laatste 8 weken",
+  "older_items_readable": "oudere berichten, nog leesbaar",
+  "reading_pane": "Leesvenster",
+  "show_reading_pane": "Leesvenster tonen"
 }
