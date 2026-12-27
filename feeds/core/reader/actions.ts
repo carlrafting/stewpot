@@ -7,6 +7,7 @@ import {
   SubscriptionError,
 } from "../main.ts";
 import { type ReaderLocale, resolveReaderLocale } from "../i18n.ts";
+import { resolveReaderTimeZone } from "../timezone.ts";
 import type { FetchState } from "../view.ts";
 
 interface FeedActionContext {
@@ -14,7 +15,11 @@ interface FeedActionContext {
   store: FsStorage | KvStorage;
   fetchStates: Map<string, FetchState>;
   runFetch(feed: FeedData): Promise<FetchFeedStatus>;
-  renderCards(only?: FeedData[], locale?: ReaderLocale): Promise<string>;
+  renderCards(
+    only?: FeedData[],
+    locale?: ReaderLocale,
+    timeZone?: string,
+  ): Promise<string>;
 }
 
 const jsonResponse = (status: number, body: unknown) =>
@@ -43,7 +48,11 @@ export async function handleFeedAction(
       for (const feed of [...feeds]) await runFetch(feed);
       await store.saveFeeds(feeds);
       return new Response(
-        await renderCards(undefined, resolveReaderLocale(request)),
+        await renderCards(
+          undefined,
+          resolveReaderLocale(request),
+          resolveReaderTimeZone(request),
+        ),
         { headers: htmlContentType },
       );
     } catch (error) {
@@ -72,7 +81,11 @@ export async function handleFeedAction(
       await store.saveFeeds(feeds);
       const updated = feeds.find((entry) => entry.id === id) ?? feed;
       return new Response(
-        await renderCards([updated], resolveReaderLocale(request)),
+        await renderCards(
+          [updated],
+          resolveReaderLocale(request),
+          resolveReaderTimeZone(request),
+        ),
         { headers: htmlContentType },
       );
     } catch (error) {
@@ -106,7 +119,11 @@ export async function handleFeedAction(
       }
       return jsonResponse(201, {
         feed,
-        html: await renderCards([feed], resolveReaderLocale(request)),
+        html: await renderCards(
+          [feed],
+          resolveReaderLocale(request),
+          resolveReaderTimeZone(request),
+        ),
       });
     } catch (error) {
       if (error instanceof ConfirmationRequiredError) {

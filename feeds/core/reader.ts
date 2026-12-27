@@ -13,6 +13,14 @@ import {
   type ReaderLocale,
   resolveReaderLocale,
 } from "./i18n.ts";
+import {
+  browserTimeZoneCookie,
+  clearReaderTimeZoneCookie,
+  hasReaderTimeZoneOverride,
+  isReaderTimeZone,
+  readerTimeZoneCookie,
+  resolveReaderTimeZone,
+} from "./timezone.ts";
 import { feedsToOpml, importOpml } from "./opml.ts";
 import { type ReaderUpgrader, UpgradeError } from "./upgrade.ts";
 import {
@@ -197,6 +205,7 @@ export async function app(
     now = new Date(),
     only?: FeedData[],
     locale: ReaderLocale = "en",
+    timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone,
   ): Promise<Snapshot> => {
     const ids = only && new Set(only.map((feed) => feed.id));
     const selected = feeds
@@ -224,6 +233,7 @@ export async function app(
           now,
           cache.text(item),
           locale,
+          timeZone,
         );
         view.key = key;
         items.set(key, { item, feed, view });
@@ -238,6 +248,7 @@ export async function app(
           fetchStates.get(feed.id),
           now,
           locale,
+          timeZone,
         ),
       );
       cache.commit();
@@ -269,8 +280,9 @@ export async function app(
   const renderCards = async (
     only?: FeedData[],
     locale: ReaderLocale = "en",
+    timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone,
   ) => {
-    const { sources } = await snapshot(new Date(), only, locale);
+    const { sources } = await snapshot(new Date(), only, locale, timeZone);
     const ids = only && new Set(only.map((feed) => feed.id));
     return (await templates.run("partials/source-cards.html.vto", {
       sources: ids ? sources.filter((source) => ids.has(source.id)) : sources,
@@ -282,9 +294,13 @@ export async function app(
   };
 
   /** Data for the river page and its reading pane. */
-  const riverData = async (url: URL, locale: ReaderLocale) => {
+  const riverData = async (
+    url: URL,
+    locale: ReaderLocale,
+    timeZone: string,
+  ) => {
     const now = new Date();
-    const data = await snapshot(now, undefined, locale);
+    const data = await snapshot(now, undefined, locale, timeZone);
     const sourceId = url.searchParams.get("source");
     const current = sourceId
       ? data.sources.find((source) => source.id === sourceId)
@@ -323,7 +339,7 @@ export async function app(
     return {
       ...common(data, now, locale),
       current,
-      groups: groupByDay(shown, now, locale),
+      groups: groupByDay(shown, now, locale, timeZone),
       shown: shown.length,
       truncated: shown.length < all.length,
       selected: entry ? key : undefined,
@@ -436,6 +452,79 @@ export async function app(
         });
       }
 
+      if (url.pathname === "/timezone/browser") {
+        if (request.method !== "POST") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { allow: "POST" },
+          });
+        }
+        const body = await request.json().catch(() => undefined);
+        const timeZone = body && typeof body === "object" &&
+            "timeZone" in body
+          ? body.timeZone
+          : undefined;
+        if (!isReaderTimeZone(timeZone)) {
+          return jsonResponse(400, { error: "Unsupported timezone" });
+        }
+        if (hasReaderTimeZoneOverride(request)) {
+          return jsonResponse(200, { reload: false });
+        }
+        const reload = resolveReaderTimeZone(request) !== timeZone;
+        const headers = new Headers({
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+          vary: "Cookie",
+          "set-cookie": browserTimeZoneCookie(
+            timeZone,
+            url.protocol === "https:",
+          ),
+        });
+        return new Response(JSON.stringify({ reload }), { headers });
+      }
+
+      if (url.pathname === "/timezone") {
+        if (request.method !== "POST") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { allow: "POST" },
+          });
+        }
+        const form = await request.formData().catch(() => undefined);
+        const timeZone = form?.get("timezone");
+        if (!isReaderTimeZone(timeZone)) {
+          return new Response("Unsupported timezone", { status: 400 });
+        }
+        return new Response(null, {
+          status: 303,
+          headers: {
+            location: "/settings",
+            "set-cookie": readerTimeZoneCookie(
+              timeZone,
+              url.protocol === "https:",
+            ),
+          },
+        });
+      }
+
+      if (url.pathname === "/timezone/reset") {
+        if (request.method !== "POST") {
+          return new Response("Method Not Allowed", {
+            status: 405,
+            headers: { allow: "POST" },
+          });
+        }
+        return new Response(null, {
+          status: 303,
+          headers: {
+            location: "/settings",
+            "set-cookie": clearReaderTimeZoneCookie(
+              url.protocol === "https:",
+            ),
+          },
+        });
+      }
+
       if (url.pathname === "/import") {
         if (request.method !== "POST") {
           return new Response("Method Not Allowed", {
@@ -473,7 +562,11 @@ export async function app(
 
         // One snapshot for all the new cards: an import can add hundreds.
         const html = result.added.length
-          ? await renderCards(result.added, resolveReaderLocale(request))
+          ? await renderCards(
+            result.added,
+            resolveReaderLocale(request),
+            resolveReaderTimeZone(request),
+          )
           : "";
         return jsonResponse(200, {
           added: result.added.length,
@@ -550,7 +643,11 @@ export async function app(
 
       if (url.pathname === "/article" && isRead) {
         const locale = resolveReaderLocale(request);
-        const data = await riverData(url, locale);
+        const data = await riverData(
+          url,
+          locale,
+          resolveReaderTimeZone(request),
+        );
         if (!data.open) return new Response("Not Found", { status: 404 });
 
         const { item, view } = data.open;
@@ -604,7 +701,11 @@ export async function app(
 
       if (url.pathname === "/" && isRead) {
         const locale = resolveReaderLocale(request);
-        const data = await riverData(url, locale);
+        const data = await riverData(
+          url,
+          locale,
+          resolveReaderTimeZone(request),
+        );
         const translations = getTranslations(locale);
         return await page(
           "reader.html.vto",
@@ -629,7 +730,11 @@ export async function app(
 
       if (url.pathname === "/pane" && isRead) {
         const locale = resolveReaderLocale(request);
-        const data = await riverData(url, locale);
+        const data = await riverData(
+          url,
+          locale,
+          resolveReaderTimeZone(request),
+        );
         const result = await templates.run("partials/pane.html.vto", {
           ...data,
           locale,
@@ -646,8 +751,9 @@ export async function app(
 
       if (url.pathname === "/sources" && isRead) {
         const locale = resolveReaderLocale(request);
+        const timeZone = resolveReaderTimeZone(request);
         const now = new Date();
-        const data = await snapshot(now, undefined, locale);
+        const data = await snapshot(now, undefined, locale, timeZone);
         return await page("sources.html.vto", {
           ...common(data, now, locale),
           page: "sources",
@@ -658,10 +764,23 @@ export async function app(
 
       if (url.pathname === "/settings" && isRead) {
         const locale = resolveReaderLocale(request);
+        const timeZone = resolveReaderTimeZone(request);
         const now = new Date();
         return await page("settings.html.vto", {
-          ...common(await snapshot(now, undefined, locale), now, locale),
+          ...common(
+            await snapshot(now, undefined, locale, timeZone),
+            now,
+            locale,
+          ),
           page: "settings",
+          timeZone,
+          timeZones: [
+            ...new Set([
+              ...Intl.supportedValuesOf("timeZone"),
+              "UTC",
+              timeZone,
+            ]),
+          ].sort(),
           upgrade: upgrader?.status(),
         }, request);
       }

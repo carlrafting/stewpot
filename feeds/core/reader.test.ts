@@ -4,6 +4,7 @@ import { spy, stub } from "@std/testing/mock";
 import { FsStorage } from "./storage.ts";
 import type { FeedData } from "./main.ts";
 import app from "./reader.ts";
+import { handleFeedAction } from "./reader/actions.ts";
 import denoConfig from "../deno.json" with { type: "json" };
 
 const rssFixture = await Deno.readTextFile(
@@ -669,6 +670,65 @@ Deno.test("reader subscribe route saves a new feed and returns 201", async () =>
     assertEquals(feeds.length, 1);
     assertEquals((await store.loadFeeds()).length, 1);
     assertEquals((await store.loadItems(feeds[0].id)).length > 0, true);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});
+
+Deno.test("feed actions render cards in the requested timezone", async () => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const feeds: FeedData[] = [{
+      id: "existing",
+      url: "https://example.org/rss.xml",
+      format: "rss",
+    }];
+    const timeZones: (string | undefined)[] = [];
+    const context = {
+      feeds,
+      store: new FsStorage(join(directory, "feeds.json")),
+      fetchStates: new Map(),
+      runFetch: () => Promise.resolve("updated" as const),
+      renderCards(
+        _only?: FeedData[],
+        _locale?: string,
+        timeZone?: string,
+      ) {
+        timeZones.push(timeZone);
+        return Promise.resolve("");
+      },
+    };
+    using _ = stubFeedFetch(() =>
+      new Response(rssFixture, {
+        headers: { "content-type": "application/rss+xml" },
+      })
+    );
+
+    for (
+      const [path, body] of [
+        ["/fetch-all", undefined],
+        ["/fetch/existing", undefined],
+        ["/subscribe", JSON.stringify({ url: "https://example.com/rss.xml" })],
+      ] as const
+    ) {
+      const request = new Request(`http://localhost${path}`, {
+        method: "POST",
+        headers: {
+          cookie: "feeds-timezone=Asia/Tokyo",
+          "content-type": "application/json",
+        },
+        body,
+      });
+      const response = await handleFeedAction(
+        request,
+        new URL(request.url),
+        context,
+      );
+      assertEquals(response?.status, path === "/subscribe" ? 201 : 200);
+      await response?.body?.cancel();
+    }
+
+    assertEquals(timeZones, ["Asia/Tokyo", "Asia/Tokyo", "Asia/Tokyo"]);
   } finally {
     await Deno.remove(directory, { recursive: true });
   }
@@ -1361,4 +1421,99 @@ Deno.test("reader upgrade routes check, guard and install", async () => {
   );
   assertEquals(repeat.status, 409);
   await repeat.body?.cancel();
+});
+
+Deno.test("reader timezone preference is validated, saved, and reset", async () => {
+  const handler = await app([], new FsStorage("unused"));
+
+  const browserSyncDefault = await handler.fetch(
+    new Request("https://localhost/timezone/browser", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ timeZone: "Asia/Tokyo" }),
+    }),
+    handlerInfo,
+  );
+  assertEquals(browserSyncDefault.status, 200);
+  assertEquals(
+    typeof (await browserSyncDefault.json()).reload,
+    "boolean",
+  );
+  assertStringIncludes(
+    browserSyncDefault.headers.get("set-cookie") ?? "",
+    "feeds-browser-timezone=Asia/Tokyo",
+  );
+
+  const automaticSettings = await handler.fetch(
+    new Request("http://localhost/settings", {
+      headers: { cookie: "feeds-browser-timezone=Asia/Tokyo" },
+    }),
+    handlerInfo,
+  );
+  assertStringIncludes(
+    await automaticSettings.text(),
+    'id="timezone" name="timezone" type="text" list="timezone-options" value="Asia/Tokyo"',
+  );
+
+  const invalid = await handler.fetch(
+    new Request("https://localhost/timezone", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "timezone=not%2Fa-timezone",
+    }),
+    handlerInfo,
+  );
+  assertEquals(invalid.status, 400);
+
+  const saved = await handler.fetch(
+    new Request("https://localhost/timezone", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "timezone=America%2FLos_Angeles",
+    }),
+    handlerInfo,
+  );
+  assertEquals(saved.status, 303);
+  assertEquals(saved.headers.get("location"), "/settings");
+  assertStringIncludes(
+    saved.headers.get("set-cookie") ?? "",
+    "feeds-timezone=America/Los_Angeles",
+  );
+  assertStringIncludes(saved.headers.get("set-cookie") ?? "", "Secure");
+
+  const settings = await handler.fetch(
+    new Request("http://localhost/settings", {
+      headers: { cookie: "feeds-timezone=America/Los_Angeles" },
+    }),
+    handlerInfo,
+  );
+  assertStringIncludes(
+    await settings.text(),
+    'id="timezone" name="timezone" type="text" list="timezone-options" value="America/Los_Angeles"',
+  );
+
+  const browserSync = await handler.fetch(
+    new Request("http://localhost/timezone/browser", {
+      method: "POST",
+      headers: {
+        cookie: "feeds-timezone=America/Los_Angeles",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ timeZone: "Europe/Paris" }),
+    }),
+    handlerInfo,
+  );
+  assertEquals(await browserSync.json(), { reload: false });
+  assertEquals(browserSync.headers.get("set-cookie"), null);
+
+  const reset = await handler.fetch(
+    new Request("https://localhost/timezone/reset", { method: "POST" }),
+    handlerInfo,
+  );
+  assertEquals(reset.status, 303);
+  assertEquals(reset.headers.get("location"), "/settings");
+  assertStringIncludes(
+    reset.headers.get("set-cookie") ?? "",
+    "feeds-timezone=; Path=/; Max-Age=0",
+  );
 });
