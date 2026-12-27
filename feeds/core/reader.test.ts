@@ -4,6 +4,7 @@ import { spy, stub } from "@std/testing/mock";
 import { FsStorage } from "./storage.ts";
 import type { FeedData } from "./main.ts";
 import app from "./reader.ts";
+import { handleFeedAction } from "./reader/actions.ts";
 import denoConfig from "../deno.json" with { type: "json" };
 
 const rssFixture = await Deno.readTextFile(
@@ -669,6 +670,65 @@ Deno.test("reader subscribe route saves a new feed and returns 201", async () =>
     assertEquals(feeds.length, 1);
     assertEquals((await store.loadFeeds()).length, 1);
     assertEquals((await store.loadItems(feeds[0].id)).length > 0, true);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});
+
+Deno.test("feed actions render cards in the requested timezone", async () => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const feeds: FeedData[] = [{
+      id: "existing",
+      url: "https://example.org/rss.xml",
+      format: "rss",
+    }];
+    const timeZones: (string | undefined)[] = [];
+    const context = {
+      feeds,
+      store: new FsStorage(join(directory, "feeds.json")),
+      fetchStates: new Map(),
+      runFetch: () => Promise.resolve("updated" as const),
+      renderCards(
+        _only?: FeedData[],
+        _locale?: string,
+        timeZone?: string,
+      ) {
+        timeZones.push(timeZone);
+        return Promise.resolve("");
+      },
+    };
+    using _ = stubFeedFetch(() =>
+      new Response(rssFixture, {
+        headers: { "content-type": "application/rss+xml" },
+      })
+    );
+
+    for (
+      const [path, body] of [
+        ["/fetch-all", undefined],
+        ["/fetch/existing", undefined],
+        ["/subscribe", JSON.stringify({ url: "https://example.com/rss.xml" })],
+      ] as const
+    ) {
+      const request = new Request(`http://localhost${path}`, {
+        method: "POST",
+        headers: {
+          cookie: "feeds-timezone=Asia/Tokyo",
+          "content-type": "application/json",
+        },
+        body,
+      });
+      const response = await handleFeedAction(
+        request,
+        new URL(request.url),
+        context,
+      );
+      assertEquals(response?.status, path === "/subscribe" ? 201 : 200);
+      await response?.body?.cancel();
+    }
+
+    assertEquals(timeZones, ["Asia/Tokyo", "Asia/Tokyo", "Asia/Tokyo"]);
   } finally {
     await Deno.remove(directory, { recursive: true });
   }
