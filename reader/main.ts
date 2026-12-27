@@ -1,8 +1,8 @@
 import vento from "ventojs/mod.js";
 import { MemoryLoader } from "ventojs/loaders/memory.js";
-import { designCssUrl, logoUrl } from "@stewpot/design";
+import { designCssUrl, logoUrl, tokensCssUrl } from "@stewpot/design";
 import {
-  articleCss,
+  articleCss as articleStyles,
   css as readerCss,
   icon,
   js,
@@ -151,12 +151,14 @@ export async function app<F extends ReaderFeed>(
   info: ReaderInfo = {},
   upgrader?: ReaderUpgrader,
 ): Promise<Deno.ServeDefaultExport> {
-  const [sharedCss, logo] = await Promise.all([
+  const [tokensCss, sharedCss, logo] = await Promise.all([
+    fetchAsset(tokensCssUrl),
     fetchAsset(designCssUrl),
     fetchAsset(logoUrl),
   ]);
   const css = "@layer reset, tokens, base, layout, components, states;\n" +
-    sharedCss + "\n" + readerCss;
+    tokensCss + "\n" + sharedCss + "\n" + readerCss;
+  const articleCss = tokensCss + "\n" + articleStyles;
   const articleCssDigest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(articleCss),

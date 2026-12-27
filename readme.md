@@ -33,7 +33,8 @@ more is coming as it usually goes.
 
 Reader and manage share design files through the `@stewpot/design` workspace
 package in `assets/`. Installed apps may need network access to fetch these
-assets.
+assets. The shared tokens are also used independently by the reader's sandboxed
+article stylesheet; app-specific styles remain in their packages.
 
 Every package has a `test` task (`feeds` calls it `tests`). Run it from inside
 the package directory:

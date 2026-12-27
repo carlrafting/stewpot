@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
-import { designCssUrl } from "@stewpot/design";
+import { designCssUrl, tokensCssUrl } from "@stewpot/design";
 import { join } from "@std/path/join";
 import { spy, stub } from "@std/testing/mock";
 import { FsStorage } from "./storage.ts";
@@ -446,6 +446,7 @@ Deno.test("reader serves its icon and returns 404 for unknown paths", async () =
     "@layer reset, tokens, base, layout, components, states;",
   );
   assertStringIncludes(css, "--ink: light-dark(#1d2127, #f2efe9)");
+  assertStringIncludes(css, ".sidebar {");
   assertEquals(jsResponse.status, 200);
   assertEquals(
     jsResponse.headers.get("content-type"),
@@ -463,20 +464,22 @@ Deno.test("reader serves its icon and returns 404 for unknown paths", async () =
 
 Deno.test("reader reports a failed shared asset fetch", async () => {
   const originalFetch = globalThis.fetch;
-  const fetchStub = stub(globalThis, "fetch", (input, init) => {
-    if (String(input) === designCssUrl.href) {
-      return Promise.resolve(new Response(null, { status: 503 }));
+  for (const asset of [designCssUrl, tokensCssUrl]) {
+    const fetchStub = stub(globalThis, "fetch", (input, init) => {
+      if (String(input) === asset.href) {
+        return Promise.resolve(new Response(null, { status: 503 }));
+      }
+      return originalFetch(input, init);
+    });
+    try {
+      await assertRejects(
+        () => app([], new FsStorage("unused")),
+        Error,
+        `${asset.pathname}: 503`,
+      );
+    } finally {
+      fetchStub.restore();
     }
-    return originalFetch(input, init);
-  });
-  try {
-    await assertRejects(
-      () => app([], new FsStorage("unused")),
-      Error,
-      "design.css: 503",
-    );
-  } finally {
-    fetchStub.restore();
   }
 });
 
@@ -1137,6 +1140,11 @@ Deno.test("reader opens an item in a sandboxed reading pane", async () => {
       "text/css; charset=utf-8",
     );
     assertStringIncludes(articleCss.html, ".body > :first-child");
+    assertStringIncludes(
+      articleCss.html,
+      "--ink: light-dark(#1d2127, #f2efe9)",
+    );
+    assertEquals(articleCss.html.includes(".sidebar {"), false);
     assertStringIncludes(
       article.html,
       `<style>${articleCss.html}</style>`,

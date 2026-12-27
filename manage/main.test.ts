@@ -4,7 +4,7 @@ import {
   assertRejects,
   assertStringIncludes,
 } from "@std/assert";
-import { designCssUrl } from "@stewpot/design";
+import { designCssUrl, tokensCssUrl } from "@stewpot/design";
 import { join } from "@std/path/join";
 import { toFileUrl } from "@std/path/to-file-url";
 import { app } from "./main.ts";
@@ -127,6 +127,7 @@ Deno.test("documents page renders when the session cookie is present", async () 
     assertStringIncludes(page, 'href="/documents/" aria-current="page"');
     assertStringIncludes(page, 'href="/settings/"');
     assertStringIncludes(page, 'content="light dark"');
+    assertStringIncludes(page, '<body class="manage-ui">');
     assertStringIncludes(page, '<svg class="logo"');
     assertStringIncludes(page, 'stroke="currentColor"');
   } finally {
@@ -154,7 +155,8 @@ Deno.test("manage serves the shared design with its own stylesheet", async () =>
     );
     const css = await response.text();
     assertStringIncludes(css, "--ink: light-dark(#1d2127, #f2efe9)");
-    assertStringIncludes(css, ".sidebar");
+    assertStringIncludes(css, "grid-template-columns: 15rem minmax(0, 1fr)");
+    assertStringIncludes(css, ".sidebar {");
   } finally {
     await closeTestHandler(root);
   }
@@ -162,14 +164,16 @@ Deno.test("manage serves the shared design with its own stylesheet", async () =>
 
 Deno.test("manage reports a failed shared asset fetch", async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = (input, init) => {
-    if (String(input) === designCssUrl.href) {
-      return Promise.resolve(new Response(null, { status: 503 }));
-    }
-    return originalFetch(input, init);
-  };
   try {
-    await assertRejects(() => app(), Error, "design.css: 503");
+    for (const asset of [designCssUrl, tokensCssUrl]) {
+      globalThis.fetch = (input, init) => {
+        if (String(input) === asset.href) {
+          return Promise.resolve(new Response(null, { status: 503 }));
+        }
+        return originalFetch(input, init);
+      };
+      await assertRejects(() => app(), Error, `${asset.pathname}: 503`);
+    }
   } finally {
     globalThis.fetch = originalFetch;
   }

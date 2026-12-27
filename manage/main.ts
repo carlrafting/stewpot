@@ -1,5 +1,5 @@
 import { getCookies, serveDir, setCookie } from "@std/http";
-import { designCssUrl, logoUrl } from "@stewpot/design";
+import { designCssUrl, logoUrl, tokensCssUrl } from "@stewpot/design";
 import { FileLoader } from "ventojs/loaders/file.js";
 import { createSession } from "./session/kv.ts";
 import { COOKIE_NAME, createSessionCookie } from "./session/cookie.ts";
@@ -69,7 +69,8 @@ export async function app(
     sessions: { ...defaultOptions.sessions, ..._options?.sessions },
     kv: { ...defaultOptions.kv, ..._options?.kv },
   };
-  const [sharedCss, css, logo] = await Promise.all([
+  const [tokensCss, sharedCss, css, logo] = await Promise.all([
+    fetchAsset(tokensCssUrl),
     fetchAsset(designCssUrl),
     fetchAsset("./assets/global.css"),
     fetchAsset(logoUrl),
@@ -132,7 +133,9 @@ export async function app(
           (request.method === "GET" || request.method === "HEAD")
         ) {
           return new Response(
-            request.method === "HEAD" ? null : `${sharedCss}\n${css}`,
+            request.method === "HEAD"
+              ? null
+              : `${tokensCss}\n${sharedCss}\n${css}`,
             { headers: { "content-type": "text/css; charset=utf-8" } },
           );
         }
