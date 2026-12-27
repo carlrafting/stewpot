@@ -3,35 +3,37 @@ import { app, type ReaderOperations } from "./main.ts";
 
 Deno.test("reader renders injected data and routes operations to its host", async () => {
   const feeds = [{ id: "one", url: "https://example.com/feed", format: "rss" }];
-  let saved = false;
+  let fetched = false;
   const operations: ReaderOperations<(typeof feeds)[number]> = {
-    fetchAll() {
-      return Promise.resolve();
-    },
     fetchFeed() {
+      fetched = true;
       return Promise.resolve("failed");
     },
-    subscribe(input, confirmedUrl) {
-      if (confirmedUrl) {
-        return Promise.resolve({
-          kind: "error",
-          status: 409,
-          message: "duplicate",
-        });
+    async handleAction(request, url, context) {
+      if (url.pathname === "/fetch-all") {
+        await context.runFetch(feeds[0]);
+        return new Response("ok");
       }
-      return Promise.resolve({ kind: "confirmation", url: String(input) });
+      if (url.pathname === "/fetch/one") {
+        return new Response(null, { status: 502 });
+      }
+      if (url.pathname === "/subscribe") {
+        const body = await request.json();
+        return body.confirmedUrl
+          ? new Response(null, { status: 409 })
+          : Response.json({ confirmationRequired: true, url: body.url });
+      }
+      return undefined;
     },
     exportOpml: () => "<opml/>",
     importOpml: () => Promise.resolve({ added: [], skipped: [] }),
+    upgradeError: () => undefined,
   };
   const handler = await app(
     feeds,
     {
       loadItems: () => Promise.resolve([]),
-      saveFeeds: () => {
-        saved = true;
-        return Promise.resolve();
-      },
+      saveFeeds: () => Promise.resolve(),
     },
     operations,
     { name: "@stewpot/feeds", version: "1.2.3" },
@@ -47,7 +49,7 @@ Deno.test("reader renders injected data and routes operations to its host", asyn
   assert.match(await page.text(), /@stewpot\/feeds - v1\.2\.3/);
   assert.equal((await request("/reader.js")).status, 200);
   assert.equal((await request("/fetch-all", { method: "POST" })).status, 200);
-  assert.equal(saved, true);
+  assert.equal(fetched, true);
   assert.equal((await request("/fetch/one", { method: "POST" })).status, 502);
   const subscribe = (body: object) =>
     request("/subscribe", { method: "POST", body: JSON.stringify(body) });
@@ -70,11 +72,11 @@ Deno.test("reader retains authentication, localization, and locale assets", asyn
       saveFeeds: () => Promise.resolve(),
     },
     {
-      fetchAll: () => Promise.resolve(),
       fetchFeed: () => Promise.resolve("failed"),
-      subscribe: () => Promise.resolve({ kind: "cancelled" }),
+      handleAction: () => Promise.resolve(undefined),
       exportOpml: () => "",
       importOpml: () => Promise.resolve({ added: [], skipped: [] }),
+      upgradeError: () => undefined,
     },
     { name: "test", version: "1" },
     { username: "user", password: "pass" },
@@ -95,7 +97,7 @@ Deno.test("reader retains authentication, localization, and locale assets", asyn
     new Request("http://localhost/", { headers }),
     info,
   );
-  assert.match(await page.text(), /Flödeskällor/);
+  assert.match(await page.text(), /Källor/);
   const locale = await handler.fetch(
     new Request("http://localhost/locales/sv.json", { headers }),
     info,

@@ -24,6 +24,13 @@ browser's `Accept-Language` preference and lets you override it with the
 language selector in the footer. Your selection is saved in a cookie and takes
 precedence over the browser preference.
 
+## Reader timezone
+
+The web reader uses your browser's timezone for dates and day groupings by
+default. Change it in Settings with an IANA timezone such as
+`America/Los_Angeles`; the override is saved in a cookie. Choose **Use browser
+timezone** to clear the override and follow the browser setting again.
+
 ## Where data is stored
 
 By default the CLI keeps its config, feeds and items in `~/.stewpot/feeds`. Set
@@ -103,3 +110,19 @@ Now we have to enable the new service file by running
 
 Last thing to do is to visit `https://feeds.localhost` in a browser. If that is
 successful you're all set!
+
+# Upgrading from the reader
+
+Settings → About checks JSR for a newer version and offers an upgrade button. It
+runs this install command (the same install as `feeds upgrade`):
+
+```sh
+deno install -RWNE -g -r -f --min-dep-age=0 --allow-run jsr:@stewpot/feeds@<version>/cli
+```
+
+The `-RWNE` flags grant the installed CLI read, write, network, and environment
+permissions; `--allow-run` lets the reader run the installer itself. The running
+reader keeps serving the old version and shows a restart banner. Stop it with
+Ctrl+C and run `feeds reader` again to switch.
+
+From a local checkout, upgrades are off; pull and restart instead.

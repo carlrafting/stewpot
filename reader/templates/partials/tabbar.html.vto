@@ -1,0 +1,6 @@
+<nav class="tabbar" aria-label="{{ translations.sections }}">
+  <a href="/"{{ if page === "river" }} aria-current="page"{{ /if }}><span aria-hidden="true">≡</span>{{ translations.read }}</a>
+  <a href="/sources"{{ if page === "sources" }} aria-current="page"{{ /if }}><span aria-hidden="true">▦</span>{{ translations.sources }}</a>
+  <a href="/sources#add"><span aria-hidden="true">+</span>{{ translations.add_feed }}</a>
+  <a href="/settings"{{ if page === "settings" }} aria-current="page"{{ /if }}><span aria-hidden="true">⚙</span>{{ translations.settings }}</a>
+</nav>

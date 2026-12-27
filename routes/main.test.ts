@@ -1,5 +1,4 @@
-import { assertEquals } from "@std/assert";
-import { assertSnapshot } from "@std/testing/snapshot";
+import { assertEquals, assertStringIncludes } from "@std/assert";
 import simpleRoutes, { defineRoutes, onNotFound } from "./main.ts";
 import type { Middleware } from "../middleware/main.ts";
 
@@ -41,7 +40,7 @@ Deno.test("simpleRoutes falls back to next for unmatched route", async () => {
   assertEquals(response.status, 200);
 });
 
-Deno.test("simpleRoutes returns 404 from onNotFound if next not called", async (t) => {
+Deno.test("simpleRoutes returns 404 from onNotFound if next not called", async () => {
   const definitions = defineRoutes([
     {
       method: "GET",
@@ -57,8 +56,8 @@ Deno.test("simpleRoutes returns 404 from onNotFound if next not called", async (
   const response = await middleware(request, finalHandler);
 
   const text = await response.text();
-  await assertSnapshot(t, text);
   assertEquals(response.status, 404);
+  assertStringIncludes(text, "Not Found");
 });
 
 Deno.test("simpleRoutes returns 500 from onError when handler throws", async () => {

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img"
+  aria-label="stewpot">
+  <title>stewpot</title>
+  <rect width="128" height="128" rx="28" fill="#1d2127" />
+  <path transform="translate(38.00 25.00) scale(0.8667)"
+    d="M10.0 15.0H20.0M10.0 15.0V30.0M20.0 15.0H40.0M40.0 15.0H50.0M50.0 15.0V30.0M10.0 45.0H20.0M10.0 30.0V45.0M20.0 45.0H40.0M40.0 45.0H50.0M50.0 45.0V60.0M10.0 75.0H20.0M10.0 60.0V75.0M20.0 75.0H40.0M40.0 75.0H50.0M50.0 60.0V75.0"
+    fill="none" stroke="#f2efe9" stroke-width="7.5" stroke-linecap="square" />
+</svg>

@@ -23,7 +23,7 @@
       "./templates",
       "./tmp",
       "./__snapshots__",
-      "*_test.ts",
+      "*.test.ts",
       "./serve.ts"
     ]
   }
