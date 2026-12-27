@@ -144,9 +144,8 @@ and an optional styling `variant`. The `.card` class and form-field styles live
 in `assets/global.css`; shared design tokens are in `@stewpot/design`.
 
 The management interface shares the reader's paper palette and typography from
-the repository's `shared-assets/` directory. It responds to the browser's light
-or dark color preference and adapts its navigation and editor layout to smaller
-screens.
+the repository's `assets/` directory. It responds to the browser's light or dark
+color preference and adapts its navigation and editor layout to smaller screens.
 
 `<block-preview>` enhances a block editor form marked `data-block-editor` with a
 sibling `[data-block-preview]`. Its optional `preview-url` attribute overrides
