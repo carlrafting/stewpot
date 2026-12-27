@@ -15,7 +15,8 @@
     "./ui",
     "./middleware",
     "./routes",
-    "./html"
+    "./html",
+    "./shared-assets"
   ],
   "fmt": {
     "exclude": [

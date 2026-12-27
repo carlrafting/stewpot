@@ -1,4 +1,5 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
+import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
+import { designCssUrl } from "@stewpot/design";
 import { join } from "@std/path/join";
 import { spy, stub } from "@std/testing/mock";
 import { FsStorage } from "./storage.ts";
@@ -82,6 +83,8 @@ Deno.test("reader renders feeds and escapes feed content", async () => {
     assertStringIncludes(html, 'href="/styles.css"');
     assertStringIncludes(html, 'src="/reader.js"');
     assertStringIncludes(html, 'src="/theme.js"');
+    assertStringIncludes(html, '<svg class="logo"');
+    assertStringIncludes(html, 'stroke="currentColor"');
     assertStringIncludes(html, 'name="fetch-all"');
     assertStringIncludes(html, 'data-source="feed-1"');
     assertStringIncludes(html, "/?item=feed-1%2Fitem-1");
@@ -437,10 +440,12 @@ Deno.test("reader serves its icon and returns 404 for unknown paths", async () =
     cssResponse.headers.get("content-type"),
     "text/css; charset=utf-8",
   );
+  const css = await cssResponse.text();
   assertStringIncludes(
-    await cssResponse.text(),
+    css,
     "@layer reset, tokens, base, layout, components, states;",
   );
+  assertStringIncludes(css, "--ink: light-dark(#1d2127, #f2efe9)");
   assertEquals(jsResponse.status, 200);
   assertEquals(
     jsResponse.headers.get("content-type"),
@@ -452,6 +457,25 @@ Deno.test("reader serves its icon and returns 404 for unknown paths", async () =
   );
   assertEquals(missingResponse.status, 404);
   assertEquals(await missingResponse.text(), "404 Not Found");
+});
+
+Deno.test("reader reports a failed shared asset fetch", async () => {
+  const originalFetch = globalThis.fetch;
+  const fetchStub = stub(globalThis, "fetch", (input, init) => {
+    if (String(input) === designCssUrl.href) {
+      return Promise.resolve(new Response(null, { status: 503 }));
+    }
+    return originalFetch(input, init);
+  });
+  try {
+    await assertRejects(
+      () => app([], new FsStorage("unused")),
+      Error,
+      "design.css: 503",
+    );
+  } finally {
+    fetchStub.restore();
+  }
 });
 
 Deno.test("reader renders feeds without cached item files", async () => {

@@ -342,6 +342,7 @@
           "jsr:@std/testing@^1.0.21",
           "jsr:@std/ulid@1",
           "jsr:@stewpot/cli@0.2",
+          "jsr:@stewpot/design@0.1",
           "jsr:@stewpot/html@~0.3.2",
           "npm:feedsmith@^2.9.6",
           "npm:ventojs@^2.4.2"
@@ -361,6 +362,7 @@
           "jsr:@std/http@^1.1.4",
           "jsr:@std/path@^1.1.6",
           "jsr:@std/ulid@1",
+          "jsr:@stewpot/design@0.1",
           "npm:markdown-it@^14.3.4",
           "npm:ventojs@^2.4.2"
         ]

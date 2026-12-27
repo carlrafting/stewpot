@@ -1,5 +1,6 @@
 import vento from "ventojs/mod.js";
 import { UrlLoader } from "ventojs/loaders/url.js";
+import { designCssUrl, logoUrl } from "@stewpot/design";
 import type { FsStorage, KvStorage } from "./storage.ts";
 import type { FeedItem } from "./main.ts";
 import denoConfig from "../deno.json" with { type: "json" };
@@ -108,13 +109,14 @@ const jsonResponse = (status: number, body: unknown) =>
     headers: { "content-type": "application/json; charset=utf-8" },
   });
 
-const fetchFile = async (filePath: string) => {
+const fetchFile = async (filePath: string | URL) => {
+  const url = new URL(filePath, import.meta.url);
   const response = await fetch(
-    new URL(filePath, import.meta.url),
+    url,
     { cache: "no-cache" },
   );
   if (!response.ok) {
-    throw new Error("response did not return a 200 OK status");
+    throw new Error(`Failed to load ${url}: ${response.status}`);
   }
   return await response.text();
 };
@@ -126,7 +128,10 @@ export async function app(
   info: ReaderInfo = {},
   upgrader?: ReaderUpgrader,
 ): Promise<Deno.ServeDefaultExport> {
-  const css = await fetchFile("../assets/styles.css");
+  const sharedCss = await fetchFile(designCssUrl);
+  const css = "@layer reset, tokens, base, layout, components, states;\n" +
+    sharedCss + "\n" + await fetchFile("../assets/styles.css");
+  const logo = await fetchFile(logoUrl);
   const articleCss = await fetchFile("../assets/article.css");
   const articleCssDigest = await crypto.subtle.digest(
     "SHA-256",
@@ -361,6 +366,7 @@ export async function app(
     const result = await templates.run(template, {
       title: `${denoConfig.name} - v${denoConfig.version}`,
       ...data,
+      logo,
       locale,
       translations,
       countLabel: (kind: "feed" | "item" | "source", count: number) =>

@@ -3,7 +3,7 @@
 <a href="#main" class="skiplink">Skip to main content</a>
 <aside class="sidebar">
   <a class="brand" href="/" aria-label="Stewpot manage">
-    {{ include "components/logo.vto" }}<span>manage</span>
+    {{ logo |> safe }}<span>manage</span>
   </a>
   <a class="sidebar-add" href="/documents/new/">+ New document</a>
   {{ if nav }}

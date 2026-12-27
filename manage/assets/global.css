@@ -1,33 +1,7 @@
-/* The reader's paper palette and typography, adapted for management tools. */
-:root {
-  color-scheme: light dark;
-  --ink: light-dark(#1d2127, #f2efe9);
-  --paper: light-dark(#f2efe9, #1a1d22);
-  --card: light-dark(#fbf9f5, #22262d);
-  --dim: light-dark(#62666d, #9a9ea5);
-  --rule: light-dark(#d9d4ca, #343a42);
-  --bad: light-dark(#8c3e3a, #ff9e96);
-  --focus: light-dark(#0b5f86, #7cc8ee);
-  --green: #00bb77;
-  --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu,
-    Cantarell, "Helvetica Neue", sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas,
-    "Liberation Mono", monospace;
-  --radius: 0.125rem;
-}
-
 *,
 *::before,
 *::after {
   box-sizing: border-box;
-}
-
-html {
-  font-family: var(--sans);
-  line-height: 1.55;
-  color: var(--ink);
-  background: var(--paper);
-  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -39,13 +13,7 @@ body {
 }
 
 a {
-  color: inherit;
   text-underline-offset: 3px;
-}
-
-:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 
 button,
@@ -113,11 +81,6 @@ input::placeholder,
 textarea::placeholder {
   color: var(--dim);
   opacity: 1;
-}
-
-code,
-pre {
-  font-family: var(--mono);
 }
 
 small {
