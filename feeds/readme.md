@@ -1,5 +1,9 @@
 # @stewpot/feeds
 
+The web reader is provided by the [`@stewpot/reader`](../reader/) workspace
+package. The `feeds reader` command and desktop reader continue to use the feeds
+configuration and storage.
+
 This package provides utilities for consuming feeds of different kinds
 (RSS/RDF/Atom/JSON). It can also run as a standalone CLI program, if you have
 [deno installed](https://docs.deno.com/runtime/getting_started/installation/) on

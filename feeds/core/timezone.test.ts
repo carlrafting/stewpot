@@ -3,7 +3,7 @@ import {
   hasReaderTimeZoneOverride,
   isReaderTimeZone,
   resolveReaderTimeZone,
-} from "./timezone.ts";
+} from "../../reader/timezone.ts";
 
 Deno.test("timezone preferences accept only supported identifiers", () => {
   assertEquals(isReaderTimeZone("America/Los_Angeles"), true);

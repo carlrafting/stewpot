@@ -6,9 +6,9 @@ import {
   subscribeToFeed,
   SubscriptionError,
 } from "../main.ts";
-import { type ReaderLocale, resolveReaderLocale } from "../i18n.ts";
-import { resolveReaderTimeZone } from "../timezone.ts";
-import type { FetchState } from "../view.ts";
+import { type ReaderLocale, resolveReaderLocale } from "@stewpot/reader/i18n";
+import { resolveReaderTimeZone } from "@stewpot/reader/timezone";
+import type { FetchState } from "@stewpot/reader";
 
 interface FeedActionContext {
   feeds: FeedData[];

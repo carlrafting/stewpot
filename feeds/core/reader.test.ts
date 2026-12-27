@@ -448,7 +448,9 @@ Deno.test("reader serves its icon and returns 404 for unknown paths", async () =
   );
   assertEquals(
     await jsResponse.text(),
-    await Deno.readTextFile(new URL("../assets/reader.js", import.meta.url)),
+    await Deno.readTextFile(
+      new URL("../../reader/assets/reader.js", import.meta.url),
+    ),
   );
   assertEquals(missingResponse.status, 404);
   assertEquals(await missingResponse.text(), "404 Not Found");
