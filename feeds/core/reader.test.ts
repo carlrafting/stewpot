@@ -1362,3 +1362,98 @@ Deno.test("reader upgrade routes check, guard and install", async () => {
   assertEquals(repeat.status, 409);
   await repeat.body?.cancel();
 });
+
+Deno.test("reader timezone preference is validated, saved, and reset", async () => {
+  const handler = await app([], new FsStorage("unused"));
+
+  const browserSyncDefault = await handler.fetch(
+    new Request("https://localhost/timezone/browser", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ timeZone: "Asia/Tokyo" }),
+    }),
+    handlerInfo,
+  );
+  assertEquals(browserSyncDefault.status, 200);
+  assertEquals(
+    typeof (await browserSyncDefault.json()).reload,
+    "boolean",
+  );
+  assertStringIncludes(
+    browserSyncDefault.headers.get("set-cookie") ?? "",
+    "feeds-browser-timezone=Asia/Tokyo",
+  );
+
+  const automaticSettings = await handler.fetch(
+    new Request("http://localhost/settings", {
+      headers: { cookie: "feeds-browser-timezone=Asia/Tokyo" },
+    }),
+    handlerInfo,
+  );
+  assertStringIncludes(
+    await automaticSettings.text(),
+    'id="timezone" name="timezone" type="text" list="timezone-options" value="Asia/Tokyo"',
+  );
+
+  const invalid = await handler.fetch(
+    new Request("https://localhost/timezone", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "timezone=not%2Fa-timezone",
+    }),
+    handlerInfo,
+  );
+  assertEquals(invalid.status, 400);
+
+  const saved = await handler.fetch(
+    new Request("https://localhost/timezone", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "timezone=America%2FLos_Angeles",
+    }),
+    handlerInfo,
+  );
+  assertEquals(saved.status, 303);
+  assertEquals(saved.headers.get("location"), "/settings");
+  assertStringIncludes(
+    saved.headers.get("set-cookie") ?? "",
+    "feeds-timezone=America/Los_Angeles",
+  );
+  assertStringIncludes(saved.headers.get("set-cookie") ?? "", "Secure");
+
+  const settings = await handler.fetch(
+    new Request("http://localhost/settings", {
+      headers: { cookie: "feeds-timezone=America/Los_Angeles" },
+    }),
+    handlerInfo,
+  );
+  assertStringIncludes(
+    await settings.text(),
+    'id="timezone" name="timezone" type="text" list="timezone-options" value="America/Los_Angeles"',
+  );
+
+  const browserSync = await handler.fetch(
+    new Request("http://localhost/timezone/browser", {
+      method: "POST",
+      headers: {
+        cookie: "feeds-timezone=America/Los_Angeles",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ timeZone: "Europe/Paris" }),
+    }),
+    handlerInfo,
+  );
+  assertEquals(await browserSync.json(), { reload: false });
+  assertEquals(browserSync.headers.get("set-cookie"), null);
+
+  const reset = await handler.fetch(
+    new Request("https://localhost/timezone/reset", { method: "POST" }),
+    handlerInfo,
+  );
+  assertEquals(reset.status, 303);
+  assertEquals(reset.headers.get("location"), "/settings");
+  assertStringIncludes(
+    reset.headers.get("set-cookie") ?? "",
+    "feeds-timezone=; Path=/; Max-Age=0",
+  );
+});

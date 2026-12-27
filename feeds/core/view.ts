@@ -63,22 +63,6 @@ export interface DayGroup {
   items: ItemView[];
 }
 
-const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const months = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** Parses a stored item date; returns undefined when missing or invalid. */
@@ -88,19 +72,48 @@ export function parseDate(value: string | null | undefined): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
-const startOfDay = (date: Date) =>
-  new Date(date.getFullYear(), date.getMonth(), date.getDate());
-
-const dayDiff = (date: Date, now: Date) =>
-  Math.round(
-    (startOfDay(now).getTime() - startOfDay(date).getTime()) / 86_400_000,
+const dateParts = (
+  date: Date,
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+  timeZone: string,
+): Record<string, string> =>
+  Object.fromEntries(
+    new Intl.DateTimeFormat(locale, { ...options, timeZone })
+      .formatToParts(date)
+      .map(({ type, value }) => [type, value] as const),
   );
 
-const sameYear = (date: Date, now: Date, locale: ReaderLocale): boolean => {
+const dayNumber = (date: Date, timeZone: string) => {
+  const { year, month, day } = dateParts(
+    date,
+    "en-US",
+    { year: "numeric", month: "numeric", day: "numeric" },
+    timeZone,
+  );
+  return Date.UTC(Number(year), Number(month) - 1, Number(day));
+};
+
+const dayDiff = (date: Date, now: Date, timeZone: string) =>
+  Math.round(
+    (dayNumber(now, timeZone) - dayNumber(date, timeZone)) / 86_400_000,
+  );
+
+const sameYear = (
+  date: Date,
+  now: Date,
+  locale: ReaderLocale,
+  timeZone: string,
+): boolean => {
   if (locale !== "fa" && locale !== "ar") {
-    return date.getFullYear() === now.getFullYear();
+    const options = { year: "numeric" } as const;
+    return dateParts(date, "en-US", options, timeZone).year ===
+      dateParts(now, "en-US", options, timeZone).year;
   }
-  const formatter = new Intl.DateTimeFormat(locale, { year: "numeric" });
+  const formatter = new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    timeZone,
+  });
   return formatter.format(date) === formatter.format(now);
 };
 
@@ -109,21 +122,32 @@ export function formatDay(
   date: Date,
   now = new Date(),
   locale: ReaderLocale = "en",
+  timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): string {
   if (locale === "en") {
-    const day = `${weekdays[date.getDay()]} ${date.getDate()} ${
-      months[date.getMonth()]
-    }`;
-    return date.getFullYear() === now.getFullYear()
+    const formatted = dateParts(
+      date,
+      "en-US",
+      {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      },
+      timeZone,
+    );
+    const day = `${formatted.weekday} ${formatted.day} ${formatted.month}`;
+    return sameYear(date, now, locale, timeZone)
       ? day
-      : `${day} ${date.getFullYear()}`;
+      : `${day} ${formatted.year}`;
   }
   const options: Intl.DateTimeFormatOptions = {
     weekday: "short",
     day: "numeric",
     month: "short",
+    timeZone,
   };
-  if (!sameYear(date, now, locale)) options.year = "numeric";
+  if (!sameYear(date, now, locale, timeZone)) options.year = "numeric";
   return new Intl.DateTimeFormat(locale, options).format(date);
 }
 
@@ -132,10 +156,11 @@ export function dayLabel(
   date: Date | undefined,
   now = new Date(),
   locale: ReaderLocale = "en",
+  timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): string {
   if (!date) return getTranslations(locale).undated;
-  const diff = dayDiff(date, now);
-  const day = formatDay(date, now, locale);
+  const diff = dayDiff(date, now, timeZone);
+  const day = formatDay(date, now, locale, timeZone);
   if (diff === 0 || diff === 1) {
     const relative = locale === "en"
       ? diff === 0 ? "Today" : "Yesterday"
@@ -153,25 +178,34 @@ export function shortDate(
   date: Date | undefined,
   now = new Date(),
   locale: ReaderLocale = "en",
+  timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): string {
   if (!date) return "";
-  const diff = dayDiff(date, now);
-  if (diff === 0) return formatTime(date, locale);
+  const diff = dayDiff(date, now, timeZone);
+  if (diff === 0) return formatTime(date, locale, timeZone);
   if (locale === "en") {
     if (diff > 0 && diff < 7) {
-      return weekdays[date.getDay()].toLowerCase();
+      return dateParts(date, "en-US", { weekday: "short" }, timeZone).weekday
+        .toLowerCase();
     }
-    const day = `${date.getDate()} ${months[date.getMonth()].toLowerCase()}`;
-    return date.getFullYear() === now.getFullYear()
+    const formatted = dateParts(
+      date,
+      "en-US",
+      { day: "numeric", month: "short", year: "numeric" },
+      timeZone,
+    );
+    const day = `${formatted.day} ${formatted.month.toLowerCase()}`;
+    return sameYear(date, now, locale, timeZone)
       ? day
-      : `${day} ${date.getFullYear()}`;
+      : `${day} ${formatted.year}`;
   }
   const options: Intl.DateTimeFormatOptions = diff > 0 && diff < 7
     ? { weekday: "short" }
     : { day: "numeric", month: "short" };
-  if (!(diff > 0 && diff < 7) && !sameYear(date, now, locale)) {
+  if (!(diff > 0 && diff < 7) && !sameYear(date, now, locale, timeZone)) {
     options.year = "numeric";
   }
+  options.timeZone = timeZone;
   return new Intl.DateTimeFormat(locale, options).format(date);
 }
 
@@ -201,23 +235,38 @@ export function timeAgo(
   return days === 1 ? "1 day ago" : `${days} days ago`;
 }
 
-function formatTime(date: Date, locale: ReaderLocale): string {
-  return locale === "en"
-    ? `${pad(date.getHours())}:${pad(date.getMinutes())}`
-    : new Intl.DateTimeFormat(locale, {
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).format(date);
+function formatTime(
+  date: Date,
+  locale: ReaderLocale,
+  timeZone: string,
+): string {
+  if (locale === "en") {
+    const { hour, minute } = dateParts(
+      date,
+      "en-GB",
+      { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
+      timeZone,
+    );
+    return `${pad(Number(hour))}:${minute}`;
+  }
+  return new Intl.DateTimeFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  }).format(date);
 }
 
 function formatDateTime(
   date: Date,
   now: Date,
   locale: ReaderLocale,
+  timeZone: string,
 ): string {
   if (locale === "en") {
-    return `${formatDay(date, now, locale)}, ${formatTime(date, locale)}`;
+    return `${formatDay(date, now, locale, timeZone)}, ${
+      formatTime(date, locale, timeZone)
+    }`;
   }
   const options: Intl.DateTimeFormatOptions = {
     weekday: "short",
@@ -226,8 +275,9 @@ function formatDateTime(
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
+    timeZone,
   };
-  if (!sameYear(date, now, locale)) options.year = "numeric";
+  if (!sameYear(date, now, locale, timeZone)) options.year = "numeric";
   return new Intl.DateTimeFormat(locale, options).format(date);
 }
 
@@ -327,6 +377,7 @@ export function toItemView(
   now = new Date(),
   { text, words }: ItemText = itemText(item),
   locale: ReaderLocale = "en",
+  timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): ItemView {
   const date = parseDate(item.published ?? item.updated);
   return {
@@ -339,9 +390,9 @@ export function toItemView(
     swatch,
     format: feed.format,
     date,
-    time: date ? formatTime(date, locale) : "",
-    shortDate: shortDate(date, now, locale),
-    longDate: date ? formatDateTime(date, now, locale) : "",
+    time: date ? formatTime(date, locale, timeZone) : "",
+    shortDate: shortDate(date, now, locale, timeZone),
+    longDate: date ? formatDateTime(date, now, locale, timeZone) : "",
     summary: truncate(text, 240),
     minutes: words > 1 ? Math.max(1, Math.round(words / 230)) : undefined,
   };
@@ -359,10 +410,11 @@ export function groupByDay(
   items: ItemView[],
   now = new Date(),
   locale: ReaderLocale = "en",
+  timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): DayGroup[] {
   const groups: DayGroup[] = [];
   for (const item of items) {
-    const label = dayLabel(item.date, now, locale);
+    const label = dayLabel(item.date, now, locale, timeZone);
     const last = groups.at(-1);
     if (last?.label === label) last.items.push(item);
     else groups.push({ label, items: [item] });
@@ -394,6 +446,7 @@ export function toSourceView(
   state: FetchState | undefined,
   now = new Date(),
   locale: ReaderLocale = "en",
+  timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): SourceView {
   const fetchedAt = parseDate(feed.fetch_timestamp);
   const sorted = sortNewestFirst(items);
@@ -404,7 +457,9 @@ export function toSourceView(
     format: feed.format,
     swatch: swatches[index % swatches.length],
     itemCount: items.length,
-    fetched: fetchedAt ? formatDateTime(fetchedAt, now, locale) : undefined,
+    fetched: fetchedAt
+      ? formatDateTime(fetchedAt, now, locale, timeZone)
+      : undefined,
     fetchedAgo: fetchedAt ? timeAgo(fetchedAt, now, locale) : undefined,
     state: "ok",
     stateLabel: "",
@@ -414,7 +469,7 @@ export function toSourceView(
   if (state?.status === "failed") {
     view.state = "failed";
     view.stateLabel = getTranslations(locale).failed;
-    view.failedAt = formatDateTime(state.at, now, locale);
+    view.failedAt = formatDateTime(state.at, now, locale, timeZone);
   } else if (state?.status === "not-modified") {
     view.state = "no-change";
     view.stateLabel = getTranslations(locale).no_change;
@@ -424,7 +479,9 @@ export function toSourceView(
   } else {
     const newest = sorted[0]?.date;
     view.stateLabel = newest
-      ? `${getTranslations(locale).latest} ${shortDate(newest, now, locale)}`
+      ? `${getTranslations(locale).latest} ${
+        shortDate(newest, now, locale, timeZone)
+      }`
       : getTranslations(locale).no_items;
   }
   return view;

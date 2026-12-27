@@ -22,6 +22,18 @@ const $$ = (selector, root = document) => querySelectorAll(selector, root);
 const errorMessage = (error) =>
   error instanceof Error ? error.message : String(error);
 
+const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+void fetch("/timezone/browser", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ timeZone: browserTimeZone }),
+}).then(async (response) => {
+  if (!response.ok) {
+    throw new Error("Unable to synchronize the browser timezone");
+  }
+  if ((await response.json()).reload) location.reload();
+}).catch((error) => console.error(error));
+
 const locale = document.documentElement.lang.split("-")[0];
 const messagesResponse = await fetch(`/locales/${locale}.json`);
 if (!messagesResponse.ok) {
