@@ -10,7 +10,7 @@ const rssFixture = await Deno.readTextFile(
   new URL("../fixtures/rss.xml", import.meta.url),
 );
 
-// Vento loads templates with fetch(); only intercept feed requests.
+// Only intercept feed requests.
 const stubFeedFetch = (respond: (url: string) => Response) => {
   const realFetch = globalThis.fetch;
   return stub(
@@ -247,7 +247,9 @@ Deno.test("reader serves its icon and returns 404 for unknown paths", async () =
   );
   assertEquals(
     await jsResponse.text(),
-    await Deno.readTextFile(new URL("../assets/reader.js", import.meta.url)),
+    await Deno.readTextFile(
+      new URL("../../reader/assets/reader.js", import.meta.url),
+    ),
   );
   assertEquals(missingResponse.status, 404);
   assertEquals(await missingResponse.text(), "404 Not Found");
@@ -467,6 +469,45 @@ Deno.test("reader subscribe route saves a new feed and returns 201", async () =>
     assertEquals(feeds.length, 1);
     assertEquals((await store.loadFeeds()).length, 1);
     assertEquals((await store.loadItems(feeds[0].id)).length > 0, true);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});
+
+Deno.test("reader subscription requires confirmation for a discovered feed", async () => {
+  const directory = await Deno.makeTempDir();
+  try {
+    const feeds: FeedData[] = [];
+    const handler = await app(
+      feeds,
+      new FsStorage(join(directory, "feeds.json")),
+    );
+    using _ = stubFeedFetch(() =>
+      new Response(rssFixture, {
+        headers: { "content-type": "application/rss+xml" },
+      })
+    );
+    const subscribe = (confirmedUrl?: string) =>
+      handler.fetch(
+        new Request("http://localhost/subscribe", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ url: "https://example.com/", confirmedUrl }),
+        }),
+        handlerInfo,
+      );
+
+    const confirmation = await subscribe();
+    assertEquals(confirmation.status, 200);
+    assertEquals(await confirmation.json(), {
+      confirmationRequired: true,
+      url: "https://example.com/feed",
+    });
+    assertEquals(feeds.length, 0);
+    const confirmed = await subscribe("https://example.com/feed");
+    assertEquals(confirmed.status, 201);
+    assertEquals(feeds.length, 1);
+    assertEquals(feeds[0].url, "https://example.com/feed");
   } finally {
     await Deno.remove(directory, { recursive: true });
   }

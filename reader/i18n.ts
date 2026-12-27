@@ -1,5 +1,5 @@
-import en from "../assets/locales/en.json" with { type: "json" };
-import sv from "../assets/locales/sv.json" with { type: "json" };
+import en from "./assets/locales/en.json" with { type: "json" };
+import sv from "./assets/locales/sv.json" with { type: "json" };
 
 export type ReaderLocale = "en" | "sv";
 

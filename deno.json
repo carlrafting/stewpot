@@ -11,6 +11,7 @@
   "workspace": [
     "./cli",
     "./feeds",
+    "./reader",
     "./manage",
     "./ui",
     "./middleware",
