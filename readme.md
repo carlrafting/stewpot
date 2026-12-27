@@ -30,8 +30,8 @@ more is coming as it usually goes.
 # Development
 
 Reader and manage share design files through the `@stewpot/design` workspace
-package in `shared-assets/`. Installed apps may need network access to fetch
-these assets.
+package in `assets/`. Installed apps may need network access to fetch these
+assets.
 
 Every package has a `test` task (`feeds` calls it `tests`). Run it from inside
 the package directory:
