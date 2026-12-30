@@ -1,8 +1,9 @@
 import vento from "ventojs/mod.js";
 import { MemoryLoader } from "ventojs/loaders/memory.js";
+import { designCssUrl, logoUrl, tokensCssUrl } from "@stewpot/design";
 import {
-  articleCss,
-  css,
+  articleCss as articleStyles,
+  css as readerCss,
   icon,
   js,
   mark,
@@ -132,6 +133,14 @@ const jsonResponse = (status: number, body: unknown) =>
     headers: { "content-type": "application/json; charset=utf-8" },
   });
 
+async function fetchAsset(url: URL): Promise<string> {
+  const response = await fetch(url, { cache: "no-cache" });
+  if (!response.ok) {
+    throw new Error(`Failed to load ${url}: ${response.status}`);
+  }
+  return await response.text();
+}
+
 /** Create the reader's HTTP handler using the host's data and operations. */
 export async function app<F extends ReaderFeed>(
   feeds: F[],
@@ -142,6 +151,14 @@ export async function app<F extends ReaderFeed>(
   info: ReaderInfo = {},
   upgrader?: ReaderUpgrader,
 ): Promise<Deno.ServeDefaultExport> {
+  const [tokensCss, sharedCss, logo] = await Promise.all([
+    fetchAsset(tokensCssUrl),
+    fetchAsset(designCssUrl),
+    fetchAsset(logoUrl),
+  ]);
+  const css = "@layer reset, tokens, base, layout, components, states;\n" +
+    tokensCss + "\n" + sharedCss + "\n" + readerCss;
+  const articleCss = tokensCss + "\n" + articleStyles;
   const articleCssDigest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(articleCss),
@@ -354,6 +371,7 @@ export async function app<F extends ReaderFeed>(
     const result = await templates.run(template, {
       title: `${branding.name} - v${branding.version}`,
       ...data,
+      logo,
       locale,
       translations,
       countLabel: (kind: "feed" | "item" | "source", count: number) =>

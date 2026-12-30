@@ -18,7 +18,7 @@ export type TemplateRenderFunction = (
   data: Record<string, unknown> | undefined,
 ) => Promise<string>;
 
-export function createTemplateRender(options: VentoOptions) {
+export function createTemplateRender(options: VentoOptions, logo: string) {
   return (async (
     file: string,
   ): Promise<TemplateRenderFunction> => {
@@ -31,7 +31,7 @@ export function createTemplateRender(options: VentoOptions) {
     // const hasFrontmatter = false;
     return async (data: Record<string, unknown> | undefined) => {
       if (!hasFrontmatter) {
-        const view = await template({ ...globalTemplateData, ...data });
+        const view = await template({ ...globalTemplateData, ...data, logo });
         return view.content;
       }
       const frontmatterData: Extract<FrontMatterFormat> = extractYaml(source);
@@ -40,6 +40,7 @@ export function createTemplateRender(options: VentoOptions) {
         ...globalTemplateData,
         ...attrs,
         ...data,
+        logo,
       });
       return view.content;
     };

@@ -1,3 +1,23 @@
 {{ layout "layouts/page.vto" }}
-  <p>With <code>@stewpot/manage</code> you can manage anything!</p>
+  <p class="intro">A place to create and manage your site.</p>
+  <div class="dashboard-grid">
+    <a class="dashboard-card" href="/documents/">
+      <span class="eyebrow">01 / Content</span>
+      <h2>Documents</h2>
+      <p>Create pages and edit their content blocks.</p>
+      <span class="card-action">View documents &rarr;</span>
+    </a>
+    <a class="dashboard-card" href="/library/">
+      <span class="eyebrow">02 / Assets</span>
+      <h2>Library</h2>
+      <p>Manage your library sources.</p>
+      <span class="card-action">View library &rarr;</span>
+    </a>
+    <a class="dashboard-card" href="/build/">
+      <span class="eyebrow">03 / Publish</span>
+      <h2>Build</h2>
+      <p>Build your site when it is ready.</p>
+      <span class="card-action">Go to build &rarr;</span>
+    </a>
+  </div>
 {{ /layout }}

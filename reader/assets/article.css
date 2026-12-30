@@ -1,13 +1,7 @@
 :root {
-  color-scheme: light dark;
-  --ink: light-dark(#1d2127, #f2efe9);
-  --text: light-dark(#2a2f36, #d9d6d0);
-  --dim: light-dark(#62666d, #9a9ea5);
-  --rule: light-dark(#d9d4ca, #343a42);
-  --link: light-dark(#0b5f86, #7cc8ee);
-  --quote: #e0ba4b;
-  --serif: Charter, "Bitstream Charter", "Iowan Old Style", "Sitka Text",
-    Cambria, Georgia, serif;
+  --text: var(--body-text);
+  --link: var(--focus);
+  --quote: var(--yellow);
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 

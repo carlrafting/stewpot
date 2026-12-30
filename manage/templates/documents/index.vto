@@ -1,7 +1,7 @@
 {{ layout "layouts/page.vto" }}
-<a href="./new/">Create New Document</a>
-{{ if data?.documents }}
-<ul>
+<div class="page-actions"><a class="button primary" href="./new/">+ New document</a></div>
+{{ if data?.documents?.length }}
+<ul class="document-list">
 {{ for document of data.documents }}
   <li>
     {{ if !document.id }}
@@ -13,5 +13,7 @@
   </li>
 {{ /for }}
 </ul>
+{{ else }}
+<p class="empty-state">No documents yet. Create one to get started.</p>
 {{ /if }}
 {{ /layout }}

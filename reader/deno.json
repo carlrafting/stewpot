@@ -9,6 +9,7 @@
     "./timezone": "./timezone.ts"
   },
   "imports": {
+    "@stewpot/design": "jsr:@stewpot/design@^0.1.0",
     "@std/assert": "jsr:@std/assert@^1.0.19",
     "ventojs": "npm:ventojs@^2.4.2"
   },

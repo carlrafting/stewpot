@@ -1,4 +1,5 @@
 import { getCookies, serveDir, setCookie } from "@std/http";
+import { designCssUrl, logoUrl, tokensCssUrl } from "@stewpot/design";
 import { FileLoader } from "ventojs/loaders/file.js";
 import { createSession } from "./session/kv.ts";
 import { COOKIE_NAME, createSessionCookie } from "./session/cookie.ts";
@@ -49,6 +50,15 @@ export interface ManageApp extends Deno.ServeDefaultExport {
   close(): Promise<void>;
 }
 
+async function fetchAsset(path: string | URL): Promise<string> {
+  const url = new URL(path, import.meta.url);
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Failed to load ${url}: ${response.status}`);
+  }
+  return await response.text();
+}
+
 /** create app instance */
 export async function app(
   _options?: Options,
@@ -59,6 +69,12 @@ export async function app(
     sessions: { ...defaultOptions.sessions, ..._options?.sessions },
     kv: { ...defaultOptions.kv, ..._options?.kv },
   };
+  const [tokensCss, sharedCss, css, logo] = await Promise.all([
+    fetchAsset(tokensCssUrl),
+    fetchAsset(designCssUrl),
+    fetchAsset("./assets/global.css"),
+    fetchAsset(logoUrl),
+  ]);
   const connections = await createConnections(options);
   // console.log(connections);
   KvRepository.connections = connections;
@@ -66,7 +82,7 @@ export async function app(
     includes: new FileLoader(
       fromFileUrl(new URL("templates", import.meta.url)),
     ),
-  });
+  }, logo);
   const staticPathPattern = new URLPattern({ pathname: "/assets/*" });
   return {
     async fetch(
@@ -112,6 +128,17 @@ export async function app(
       };
 
       if (staticPathPattern.test(url)) {
+        if (
+          url.pathname === "/assets/global.css" &&
+          (request.method === "GET" || request.method === "HEAD")
+        ) {
+          return new Response(
+            request.method === "HEAD"
+              ? null
+              : `${tokensCss}\n${sharedCss}\n${css}`,
+            { headers: { "content-type": "text/css; charset=utf-8" } },
+          );
+        }
         const quiet = true;
         const fsRoot: string = dirname(fromFileUrl(new URL(import.meta.url)));
         return await serveDir(

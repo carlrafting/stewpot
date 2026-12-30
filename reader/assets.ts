@@ -16,7 +16,6 @@ import firstRun from "./templates/partials/first-run.html.vto" with {
   type: "text",
 };
 import item from "./templates/partials/item.html.vto" with { type: "text" };
-import logo from "./templates/partials/logo.html.vto" with { type: "text" };
 import pane from "./templates/partials/pane.html.vto" with { type: "text" };
 import sidebar from "./templates/partials/sidebar.html.vto" with {
   type: "text",
@@ -39,7 +38,6 @@ export const templates = {
   "/partials/add-form.html.vto": addForm,
   "/partials/first-run.html.vto": firstRun,
   "/partials/item.html.vto": item,
-  "/partials/logo.html.vto": logo,
   "/partials/pane.html.vto": pane,
   "/partials/sidebar.html.vto": sidebar,
   "/partials/source-card.html.vto": sourceCard,

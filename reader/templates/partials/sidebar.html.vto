@@ -1,5 +1,5 @@
 <aside class="sidebar">
-  <a class="brand" href="/" aria-label="stewpot feeds, {{ translations.everything }}">{{ include "partials/logo.html.vto" }}<span>feeds</span></a>
+  <a class="brand" href="/" aria-label="stewpot feeds, {{ translations.everything }}">{{ logo |> safe }}<span>feeds</span></a>
   <button type="button" class="sidebar-add" data-action="subscribe">{{ translations.subscribe }}</button>
   <dialog id="subscribe-dialog" class="subscribe-dialog" aria-labelledby="subscribe-dialog-title">
     <h2 id="subscribe-dialog-title">{{ translations.subscribe }}</h2>
