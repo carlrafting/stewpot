@@ -103,6 +103,27 @@
     cursor: pointer;
   }
 
+  :where(body:not(.manage-ui)) .btn,
+  :where(body:not(.manage-ui)) .add button,
+  :where(body:not(.manage-ui)) .seg span,
+  :where(.manage-ui) button,
+  :where(.manage-ui) .button {
+    border: 1px solid var(--ink);
+  }
+
+  :where(body:not(.manage-ui)) .btn.primary,
+  :where(body:not(.manage-ui)) .add button,
+  :where(.manage-ui) button.primary,
+  :where(.manage-ui) .button.primary {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  :where(body:not(.manage-ui)) .btn:disabled,
+  :where(.manage-ui) button:disabled {
+    opacity: 0.55;
+  }
+
   .sidebar {
     display: flex;
     flex-direction: column;
@@ -122,6 +143,7 @@
 
   .brand span {
     padding-inline-start: 0.625rem;
+    border-inline-start: 1px solid var(--rule);
     font-family: var(--mono);
     font-size: 0.8125rem;
     color: var(--dim);
@@ -159,6 +181,12 @@
     text-decoration: none;
   }
 
+  .nav a:hover:not(:has(.name)),
+  .nav a:hover .name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
   .foot,
   .sidebar-foot {
     margin-block-start: auto;
@@ -192,6 +220,24 @@
   .dashboard-card {
     padding-block-start: 1.125rem;
     padding-inline: 1.25rem;
+  }
+
+  :where(body:not(.manage-ui)) .card,
+  :where(.manage-ui) .dashboard-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :where(body:not(.manage-ui)) .card h3,
+  :where(.manage-ui) .dashboard-card h2 {
+    margin-block: 0.375rem 0.125rem;
+    font-size: 1.1875rem;
+  }
+
+  :where(body:not(.manage-ui)) .top .sub,
+  :where(.manage-ui) .page-description,
+  :where(.manage-ui) .intro {
+    color: var(--dim);
   }
 
   .add input::placeholder,
